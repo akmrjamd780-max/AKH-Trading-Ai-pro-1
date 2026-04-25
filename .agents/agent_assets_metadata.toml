@@ -1,0 +1,8 @@
+uploads = []
+outputs = []
+
+[[generated]]
+id = "EPU-g1p9nLQGDanmRUWD-"
+uri = "file://artifacts/trading-platform/assets/images/icon.png"
+type = "image"
+title = "generated_image"
