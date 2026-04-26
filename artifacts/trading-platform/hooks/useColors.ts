@@ -1,19 +1,7 @@
-import { useColorScheme } from "react-native";
-import { useTheme } from "@/contexts/ThemeContext";
 import colors from "@/constants/colors";
+import { useColors as useColorsCtx } from "@/contexts/ThemeContext";
 
 export function useColors() {
-  const systemScheme = useColorScheme();
-  const { theme } = useTheme();
-  
-  let activeScheme: "light" | "dark" | "medium" = "dark"; // Default to dark
-
-  if (theme === "system") {
-    activeScheme = systemScheme === "dark" ? "dark" : "light";
-  } else {
-    activeScheme = theme;
-  }
-
-  const palette = colors[activeScheme] || colors.dark;
+  const palette = useColorsCtx();
   return { ...palette, radius: colors.radius };
 }

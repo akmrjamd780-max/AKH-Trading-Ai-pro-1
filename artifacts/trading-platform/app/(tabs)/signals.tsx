@@ -1,84 +1,204 @@
-import React from "react";
-import { View, Text, StyleSheet, FlatList, TouchableOpacity } from "react-native";
-import { useColors } from "@/hooks/useColors";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useWatchlist } from "@/contexts/WatchlistContext";
+import { useMemo, useState } from "react";
+import { View, Text, ScrollView, Pressable, FlatList } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { useRouter } from "expo-router";
+import { SymbolView } from "expo-symbols";
+
+import { Card } from "@/components/Card";
+import { ConfidenceRing } from "@/components/ConfidenceRing";
+import { SignalBadge } from "@/components/SignalBadge";
+import { Sparkline } from "@/components/Sparkline";
+import { TimeframeBar } from "@/components/TimeframeBar";
+import { ModeSwitcher } from "@/components/ModeSwitcher";
+import { useColors } from "@/contexts/ThemeContext";
+import { useLanguage } from "@/contexts/LanguageContext";
 import { useTradingMode } from "@/contexts/TradingModeContext";
 import { generateCandles } from "@/lib/mockData";
-import { generateSignal } from "@/lib/strategy";
-import { useLanguage } from "@/contexts/LanguageContext";
-import { useRouter } from "expo-router";
-import { Signal } from "@/lib/types";
+import { ALL_SYMBOLS } from "@/lib/symbols";
+import { formatPrice } from "@/lib/format";
+import { generateSignalsFor } from "@/lib/strategy";
+import type { Direction, Timeframe } from "@/lib/types";
+
+const FILTERS: { key: "ALL" | Direction; labelKey: any }[] = [
+  { key: "ALL", labelKey: "all" },
+  { key: "BUY", labelKey: "buy" },
+  { key: "SELL", labelKey: "sell" },
+];
+
+const CONF_LEVELS = [0, 50, 70, 85];
 
 export default function SignalsScreen() {
-  const colors = useColors();
-  const insets = useSafeAreaInsets();
-  const { watchlist } = useWatchlist();
-  const { mode } = useTradingMode();
+  const c = useColors();
   const { t, isRTL } = useLanguage();
+  const { mode, setMode } = useTradingMode();
   const router = useRouter();
+  const [tf, setTf] = useState<Timeframe>("H1");
+  const [dir, setDir] = useState<"ALL" | Direction>("ALL");
+  const [minConf, setMinConf] = useState(0);
 
-  const signals = React.useMemo(() => {
-    return watchlist.map(sym => {
-      const candles = generateCandles(sym, "H1", 50);
-      return generateSignal(sym, "H1", mode, candles);
-    }).filter(s => s.state !== "NEUTRAL").sort((a, b) => b.confidence - a.confidence);
-  }, [watchlist, mode]);
-
-  const renderItem = ({ item }: { item: Signal }) => {
-    const isBull = item.direction === "BUY";
-    const color = isBull ? colors.bullish : colors.bearish;
-    
-    return (
-      <TouchableOpacity 
-        style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}
-        onPress={() => router.push(`/signal/${item.id}`)}
-      >
-        <View style={[styles.row, isRTL && styles.rowReverse]}>
-          <View>
-            <Text style={[styles.symbol, { color: colors.text }]}>{item.symbol}</Text>
-            <Text style={{ color: colors.mutedForeground, marginTop: 4 }}>{item.timeframe} • {item.mode}</Text>
-          </View>
-          <View style={{ alignItems: isRTL ? "flex-start" : "flex-end" }}>
-            <View style={[styles.badge, { backgroundColor: color + "20" }]}>
-              <Text style={{ color, fontWeight: "bold" }}>{t(`signal.${item.direction.toLowerCase()}`)}</Text>
-            </View>
-            <Text style={{ color: colors.text, marginTop: 4, fontWeight: "600" }}>{item.confidence}% {t("signal.confidence")}</Text>
-          </View>
-        </View>
-      </TouchableOpacity>
-    );
-  };
+  const allSignals = useMemo(() => generateSignalsFor(ALL_SYMBOLS, tf, mode), [tf, mode]);
+  const filtered = useMemo(() => {
+    return allSignals.filter((s) => {
+      if (dir !== "ALL" && s.direction !== dir) return false;
+      if (s.confidence < minConf) return false;
+      return true;
+    });
+  }, [allSignals, dir, minConf]);
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background, paddingTop: insets.top }]}>
-      <Text style={[styles.title, { color: colors.text, textAlign: isRTL ? "right" : "left" }]}>
-        {t("nav.signals")}
-      </Text>
-      
+    <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: c.background }}>
+      <View style={{ paddingHorizontal: 16, paddingVertical: 10 }}>
+        <Text style={{ color: c.foreground, fontFamily: "Inter_700Bold", fontSize: 22 }}>{t("tab_signals")}</Text>
+        <Text style={{ color: c.mutedForeground, fontSize: 11, marginTop: 2 }}>
+          {filtered.length} {t("all").toLowerCase()}
+        </Text>
+      </View>
+
+      <View style={{ paddingVertical: 6 }}>
+        <TimeframeBar value={tf} onChange={setTf} />
+      </View>
+      <View style={{ paddingVertical: 6 }}>
+        <ModeSwitcher value={mode} onChange={setMode} />
+      </View>
+
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{
+          paddingHorizontal: 16,
+          paddingVertical: 6,
+          gap: 8,
+          flexDirection: isRTL ? "row-reverse" : "row",
+        }}
+      >
+        {FILTERS.map((f) => {
+          const active = dir === f.key;
+          return (
+            <Pressable
+              key={f.key}
+              onPress={() => setDir(f.key)}
+              style={{
+                paddingHorizontal: 12,
+                paddingVertical: 6,
+                borderRadius: 999,
+                backgroundColor: active ? c.primary : c.card,
+                borderWidth: 1,
+                borderColor: active ? c.primary : c.border,
+              }}
+            >
+              <Text
+                style={{
+                  color: active ? c.primaryForeground : c.foreground,
+                  fontFamily: "Inter_600SemiBold",
+                  fontSize: 12,
+                }}
+              >
+                {t(f.labelKey)}
+              </Text>
+            </Pressable>
+          );
+        })}
+        <View style={{ width: 8 }} />
+        {CONF_LEVELS.map((v) => {
+          const active = minConf === v;
+          return (
+            <Pressable
+              key={v}
+              onPress={() => setMinConf(v)}
+              style={{
+                paddingHorizontal: 12,
+                paddingVertical: 6,
+                borderRadius: 999,
+                backgroundColor: active ? c.foreground : c.card,
+                borderWidth: 1,
+                borderColor: active ? c.foreground : c.border,
+              }}
+            >
+              <Text
+                style={{
+                  color: active ? c.background : c.foreground,
+                  fontFamily: "Inter_600SemiBold",
+                  fontSize: 12,
+                }}
+              >
+                ≥{v}%
+              </Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+
       <FlatList
-        data={signals}
-        keyExtractor={item => item.id}
-        renderItem={renderItem}
-        contentContainerStyle={styles.list}
+        data={filtered}
+        keyExtractor={(s) => s.id}
+        contentContainerStyle={{ padding: 16, paddingBottom: 120, gap: 10 }}
         ListEmptyComponent={
-          <View style={styles.empty}>
-            <Text style={{ color: colors.mutedForeground }}>No active signals right now.</Text>
+          <View style={{ alignItems: "center", paddingVertical: 60 }}>
+            <SymbolView name="line.diagonal" size={32} tintColor={c.mutedForeground} fallback={<Text>·</Text>} />
+            <Text style={{ color: c.mutedForeground, fontSize: 12, marginTop: 12 }}>{t("signals_no_results")}</Text>
           </View>
         }
+        renderItem={({ item: s }) => {
+          const closes = generateCandles(s.symbol, s.timeframe, 32).map((cd) => cd.close);
+          return (
+            <Pressable onPress={() => router.push(`/signal/${encodeURIComponent(s.id)}`)}>
+              <Card padding={12}>
+                <View
+                  style={{
+                    flexDirection: isRTL ? "row-reverse" : "row",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    marginBottom: 8,
+                  }}
+                >
+                  <View style={{ flexDirection: isRTL ? "row-reverse" : "row", alignItems: "center", gap: 8 }}>
+                    <Text style={{ color: c.foreground, fontFamily: "Inter_700Bold", fontSize: 15 }}>{s.symbol}</Text>
+                    <Text style={{ color: c.mutedForeground, fontSize: 11 }}>{s.timeframe}</Text>
+                    <SignalBadge state={s.state} />
+                  </View>
+                  <ConfidenceRing value={s.confidence} size={42} stroke={4} />
+                </View>
+                <View style={{ flexDirection: isRTL ? "row-reverse" : "row", alignItems: "center", justifyContent: "space-between" }}>
+                  <View style={{ flex: 1 }}>
+                    <View style={{ flexDirection: isRTL ? "row-reverse" : "row", gap: 12 }}>
+                      <View>
+                        <Text style={{ color: c.mutedForeground, fontSize: 9 }}>{t("entry")}</Text>
+                        <Text style={{ color: c.foreground, fontFamily: "Inter_600SemiBold", fontSize: 12 }}>
+                          {formatPrice(s.symbol, s.entry)}
+                        </Text>
+                      </View>
+                      <View>
+                        <Text style={{ color: c.mutedForeground, fontSize: 9 }}>{t("sl")}</Text>
+                        <Text style={{ color: c.bearish, fontFamily: "Inter_600SemiBold", fontSize: 12 }}>
+                          {formatPrice(s.symbol, s.sl)}
+                        </Text>
+                      </View>
+                      <View>
+                        <Text style={{ color: c.mutedForeground, fontSize: 9 }}>{t("tp1")}</Text>
+                        <Text style={{ color: c.bullish, fontFamily: "Inter_600SemiBold", fontSize: 12 }}>
+                          {formatPrice(s.symbol, s.tp1)}
+                        </Text>
+                      </View>
+                      <View>
+                        <Text style={{ color: c.mutedForeground, fontSize: 9 }}>{t("rr")}</Text>
+                        <Text style={{ color: c.primary, fontFamily: "Inter_600SemiBold", fontSize: 12 }}>
+                          {s.rr}
+                        </Text>
+                      </View>
+                    </View>
+                  </View>
+                  <Sparkline
+                    values={closes}
+                    width={56}
+                    height={28}
+                    positive={s.direction === "BUY"}
+                  />
+                </View>
+              </Card>
+            </Pressable>
+          );
+        }}
       />
-    </View>
+    </SafeAreaView>
   );
 }
-
-const styles = StyleSheet.create({
-  container: { flex: 1 },
-  title: { fontSize: 28, fontWeight: "bold", paddingHorizontal: 16, paddingVertical: 12 },
-  list: { padding: 16, gap: 12, paddingBottom: 100 },
-  card: { padding: 16, borderRadius: 16, borderWidth: 1 },
-  row: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  rowReverse: { flexDirection: "row-reverse" },
-  symbol: { fontSize: 18, fontWeight: "bold" },
-  badge: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6 },
-  empty: { padding: 32, alignItems: "center" }
-});

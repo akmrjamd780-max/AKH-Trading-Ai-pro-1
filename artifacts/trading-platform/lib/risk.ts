@@ -1,32 +1,48 @@
-import { RiskParams } from "./types";
+import { symbolMeta } from "./symbols";
+import { MarketSymbol, PositionSizing, RiskParams } from "./types";
 
-export function calculatePositionSize(
-  accountSize: number,
-  riskPercent: number,
+export function calculateSize(
+  symbol: MarketSymbol,
   entry: number,
   sl: number,
-  symbol: string
+  tp: number,
+  params: RiskParams,
+): PositionSizing {
+  const meta = symbolMeta(symbol);
+  const stopDist = Math.abs(entry - sl);
+  const riskAmount = params.accountSize * (params.riskPercent / 100);
+  const moneyPerUnit = stopDist * meta.contractSize;
+  const lotSize = moneyPerUnit > 0 ? riskAmount / moneyPerUnit : 0;
+  const units = lotSize * meta.contractSize;
+  const potentialReward = Math.abs(tp - entry) * units;
+  return {
+    lotSize: Math.max(0, lotSize),
+    units: Math.max(0, units),
+    stopDistance: stopDist,
+    riskAmount,
+    potentialReward,
+  };
+}
+
+export function trailingStopPrice(
+  direction: "BUY" | "SELL",
+  currentPrice: number,
+  highestSinceEntry: number,
+  lowestSinceEntry: number,
+  trailDistance: number,
 ): number {
-  const riskAmount = accountSize * (riskPercent / 100);
-  const stopDistance = Math.abs(entry - sl);
-  
-  if (stopDistance === 0) return 0;
-
-  // Simplified lot size calculation (mocked for demo)
-  // For FX: 1 lot = 100,000 units. Pip value roughly $10 per pip (varies by pair).
-  // For Gold: 1 lot = 100 oz.
-  // For BTC: 1 lot = 1 BTC.
-  
-  let valuePerUnit = 1;
-  if (symbol.includes("USD")) {
-    if (symbol === "BTCUSD") valuePerUnit = 1;
-    else if (symbol === "XAUUSD") valuePerUnit = 100;
-    else valuePerUnit = 100000;
+  if (direction === "BUY") {
+    return Math.max(currentPrice - trailDistance, highestSinceEntry - trailDistance);
   }
+  return Math.min(currentPrice + trailDistance, lowestSinceEntry + trailDistance);
+}
 
-  const riskPerUnit = stopDistance;
-  const units = riskAmount / riskPerUnit;
-  const lots = units / valuePerUnit;
-
-  return lots;
+export function shouldMoveToBreakEven(
+  direction: "BUY" | "SELL",
+  entry: number,
+  currentPrice: number,
+  tp1: number,
+): boolean {
+  if (direction === "BUY") return currentPrice >= entry + (tp1 - entry) * 0.5;
+  return currentPrice <= entry - (entry - tp1) * 0.5;
 }

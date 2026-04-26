@@ -1,86 +1,183 @@
-import React, { useState } from "react";
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Dimensions } from "react-native";
-import { useColors } from "@/hooks/useColors";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useMemo, useState } from "react";
+import { View, Text, Dimensions, Pressable, ScrollView } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { useLocalSearchParams } from "expo-router";
+import { SymbolView } from "expo-symbols";
+
+import { CandleChart } from "@/components/CandleChart";
+import { TimeframeBar } from "@/components/TimeframeBar";
+import { ModeSwitcher } from "@/components/ModeSwitcher";
+import { SymbolPicker } from "@/components/SymbolPicker";
+import { IndicatorPanel, DEFAULT_LAYERS, type ChartLayers } from "@/components/IndicatorPanel";
+import { SignalBadge } from "@/components/SignalBadge";
+import { Card } from "@/components/Card";
+import { useColors } from "@/contexts/ThemeContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useTradingMode } from "@/contexts/TradingModeContext";
-import { generateCandles } from "@/lib/mockData";
-import { generateSignal } from "@/lib/strategy";
-import { getSignalExplanation } from "@/lib/explain";
-import { CandleChart } from "@/components/CandleChart";
-import { MarketSymbol, Timeframe } from "@/lib/types";
-
-const TIMEFRAMES: Timeframe[] = ["M1", "M5", "M15", "M30", "H1", "H4", "D1", "W1"];
-const SYMBOLS: MarketSymbol[] = ["XAUUSD", "EURUSD", "GBPUSD", "USDJPY", "BTCUSD", "ETHUSD", "US30", "NAS100"];
+import { analyze, generateSignal } from "@/lib/strategy";
+import { formatPrice } from "@/lib/format";
+import type { MarketSymbol, Timeframe } from "@/lib/types";
 
 export default function ChartScreen() {
-  const colors = useColors();
-  const insets = useSafeAreaInsets();
-  const { t, language } = useLanguage();
-  const { mode } = useTradingMode();
+  const c = useColors();
+  const { t, isRTL } = useLanguage();
+  const { mode, setMode } = useTradingMode();
+  const params = useLocalSearchParams<{ symbol?: string }>();
 
-  const [symbol, setSymbol] = useState<MarketSymbol>("XAUUSD");
-  const [timeframe, setTimeframe] = useState<Timeframe>("H1");
+  const initialSymbol = (params.symbol as MarketSymbol) || "XAUUSD";
+  const [symbol, setSymbol] = useState<MarketSymbol>(initialSymbol);
+  const [tf, setTf] = useState<Timeframe>("H1");
+  const [layers, setLayers] = useState<ChartLayers>(DEFAULT_LAYERS);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [indOpen, setIndOpen] = useState(false);
+  const [showSetup, setShowSetup] = useState(true);
 
-  const candles = React.useMemo(() => generateCandles(symbol, timeframe, 100), [symbol, timeframe]);
-  const signal = React.useMemo(() => generateSignal(symbol, timeframe, mode, candles), [symbol, timeframe, mode, candles]);
+  const analysis = useMemo(() => analyze(symbol, tf, mode), [symbol, tf, mode]);
+  const signal = useMemo(() => generateSignal(symbol, tf, mode, analysis), [symbol, tf, mode, analysis]);
 
-  const { width } = Dimensions.get("window");
-  const chartHeight = 350;
+  const W = Dimensions.get("window").width;
+  const chartH = Dimensions.get("window").height * 0.55;
+
+  const setup =
+    showSetup && (signal.direction === "BUY" || signal.direction === "SELL")
+      ? {
+          entry: signal.entry,
+          sl: signal.sl,
+          tp1: signal.tp1,
+          tp2: signal.tp2,
+          tp3: signal.tp3,
+          direction: signal.direction,
+        }
+      : null;
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background, paddingTop: insets.top }]}>
-      <View style={styles.header}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.symbolRow}>
-          {SYMBOLS.map(s => (
-            <TouchableOpacity key={s} onPress={() => setSymbol(s)} style={[styles.chip, symbol === s && { backgroundColor: colors.primary }]}>
-              <Text style={{ color: symbol === s ? colors.primaryForeground : colors.text, fontWeight: "600" }}>{s}</Text>
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tfRow}>
-          {TIMEFRAMES.map(tf => (
-            <TouchableOpacity key={tf} onPress={() => setTimeframe(tf)} style={[styles.chip, timeframe === tf && { backgroundColor: colors.secondary }]}>
-              <Text style={{ color: colors.text, fontWeight: "600" }}>{tf}</Text>
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
+    <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: c.background }}>
+      {/* Header bar */}
+      <View
+        style={{
+          paddingHorizontal: 14,
+          paddingVertical: 8,
+          flexDirection: isRTL ? "row-reverse" : "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+          borderBottomWidth: 1,
+          borderBottomColor: c.border,
+        }}
+      >
+        <Pressable
+          onPress={() => setPickerOpen(true)}
+          style={{
+            flexDirection: isRTL ? "row-reverse" : "row",
+            alignItems: "center",
+            gap: 6,
+            paddingHorizontal: 10,
+            paddingVertical: 6,
+            backgroundColor: c.card,
+            borderRadius: 8,
+            borderWidth: 1,
+            borderColor: c.border,
+          }}
+        >
+          <Text style={{ color: c.foreground, fontFamily: "Inter_700Bold", fontSize: 14 }}>{symbol}</Text>
+          <SymbolView name="chevron.down" size={10} tintColor={c.mutedForeground} fallback={<Text style={{ color: c.mutedForeground }}>▾</Text>} />
+        </Pressable>
+        <View style={{ flexDirection: isRTL ? "row-reverse" : "row", gap: 6 }}>
+          <Pressable
+            onPress={() => setShowSetup((v) => !v)}
+            style={{
+              paddingHorizontal: 10,
+              paddingVertical: 6,
+              backgroundColor: showSetup ? c.primary : c.card,
+              borderRadius: 8,
+              borderWidth: 1,
+              borderColor: showSetup ? c.primary : c.border,
+            }}
+          >
+            <Text style={{ color: showSetup ? c.primaryForeground : c.foreground, fontSize: 11, fontFamily: "Inter_600SemiBold" }}>
+              {t("signals_setup")}
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={() => setIndOpen(true)}
+            style={{
+              paddingHorizontal: 10,
+              paddingVertical: 6,
+              backgroundColor: c.card,
+              borderRadius: 8,
+              borderWidth: 1,
+              borderColor: c.border,
+              flexDirection: isRTL ? "row-reverse" : "row",
+              alignItems: "center",
+              gap: 4,
+            }}
+          >
+            <SymbolView name="slider.horizontal.3" size={12} tintColor={c.foreground} fallback={<Text style={{ color: c.foreground }}>·</Text>} />
+            <Text style={{ color: c.foreground, fontSize: 11, fontFamily: "Inter_600SemiBold" }}>{t("chart_indicators")}</Text>
+          </Pressable>
+        </View>
       </View>
 
-      <View style={[styles.chartContainer, { backgroundColor: colors.card, borderColor: colors.border }]}>
-        <CandleChart candles={candles} signal={signal} width={width - 32} height={chartHeight} />
+      <View style={{ paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: c.border }}>
+        <TimeframeBar value={tf} onChange={setTf} />
       </View>
 
-      <ScrollView style={styles.drawer}>
-        <View style={[styles.signalCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <View style={styles.signalHeader}>
-            <Text style={[styles.signalTitle, { color: colors.text }]}>{t("signal." + signal.direction.toLowerCase())}</Text>
-            {signal.state !== "NEUTRAL" && (
-              <View style={[styles.badge, { backgroundColor: colors.primary + "20" }]}>
-                <Text style={{ color: colors.primary, fontWeight: "700" }}>{signal.confidence}%</Text>
+      <CandleChart analysis={analysis} symbol={symbol} width={W} height={chartH} layers={layers} setup={setup} showHeader />
+
+      <ScrollView contentContainerStyle={{ paddingBottom: 120 }}>
+        <View style={{ paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: c.border }}>
+          <ModeSwitcher value={mode} onChange={setMode} />
+        </View>
+
+        {/* Signal preview */}
+        <View style={{ paddingHorizontal: 16, paddingTop: 14 }}>
+          <Card padding={14}>
+            <View
+              style={{
+                flexDirection: isRTL ? "row-reverse" : "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+                marginBottom: 10,
+              }}
+            >
+              <SignalBadge state={signal.state} size="md" />
+              <Text style={{ color: c.foreground, fontFamily: "Inter_700Bold", fontSize: 14 }}>
+                {t("confidence")}: {signal.confidence}%
+              </Text>
+            </View>
+            {signal.direction === "NEUTRAL" ? (
+              <Text style={{ color: c.mutedForeground, fontSize: 12 }}>{t("no_signal")}</Text>
+            ) : (
+              <View style={{ flexDirection: isRTL ? "row-reverse" : "row", flexWrap: "wrap", gap: 8 }}>
+                {[
+                  { l: t("entry"), v: formatPrice(symbol, signal.entry), col: c.foreground },
+                  { l: t("sl"), v: formatPrice(symbol, signal.sl), col: c.bearish },
+                  { l: t("tp1"), v: formatPrice(symbol, signal.tp1), col: c.bullish },
+                  { l: t("tp2"), v: formatPrice(symbol, signal.tp2), col: c.bullish },
+                  { l: t("tp3"), v: formatPrice(symbol, signal.tp3), col: c.bullish },
+                  { l: t("rr"), v: String(signal.rr), col: c.primary },
+                ].map((r) => (
+                  <View
+                    key={r.l}
+                    style={{
+                      paddingHorizontal: 10,
+                      paddingVertical: 6,
+                      backgroundColor: c.muted,
+                      borderRadius: 8,
+                      minWidth: 90,
+                    }}
+                  >
+                    <Text style={{ color: c.mutedForeground, fontSize: 10 }}>{r.l}</Text>
+                    <Text style={{ color: r.col, fontFamily: "Inter_700Bold", fontSize: 13, marginTop: 2 }}>{r.v}</Text>
+                  </View>
+                ))}
               </View>
             )}
-          </View>
-          <Text style={[styles.explanation, { color: colors.mutedForeground, textAlign: language === "ar" ? "right" : "left" }]}>
-            {getSignalExplanation(signal, language)}
-          </Text>
+          </Card>
         </View>
       </ScrollView>
-    </View>
+
+      <SymbolPicker visible={pickerOpen} current={symbol} onSelect={setSymbol} onClose={() => setPickerOpen(false)} />
+      <IndicatorPanel visible={indOpen} layers={layers} onChange={setLayers} onClose={() => setIndOpen(false)} />
+    </SafeAreaView>
   );
 }
-
-const styles = StyleSheet.create({
-  container: { flex: 1 },
-  header: { padding: 16, gap: 12 },
-  symbolRow: { gap: 8 },
-  tfRow: { gap: 8 },
-  chip: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, borderWidth: 1, borderColor: "transparent" },
-  chartContainer: { marginHorizontal: 16, borderWidth: 1, borderRadius: 16, overflow: "hidden" },
-  drawer: { padding: 16 },
-  signalCard: { padding: 16, borderRadius: 16, borderWidth: 1 },
-  signalHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 12 },
-  signalTitle: { fontSize: 24, fontWeight: "bold" },
-  badge: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 },
-  explanation: { fontSize: 15, lineHeight: 24 },
-});

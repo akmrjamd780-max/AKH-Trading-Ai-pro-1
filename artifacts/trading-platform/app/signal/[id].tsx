@@ -1,115 +1,264 @@
-import React from "react";
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from "react-native";
+import { useMemo } from "react";
+import { View, Text, ScrollView, Pressable, Dimensions } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useColors } from "@/hooks/useColors";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { SymbolView } from "expo-symbols";
+
+import { Card } from "@/components/Card";
+import { Section } from "@/components/Section";
+import { ConfidenceRing } from "@/components/ConfidenceRing";
+import { SignalBadge } from "@/components/SignalBadge";
+import { FactorGrid } from "@/components/FactorGrid";
+import { CandleChart } from "@/components/CandleChart";
+import { DEFAULT_LAYERS } from "@/components/IndicatorPanel";
+import { useColors } from "@/contexts/ThemeContext";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { useWatchlist } from "@/contexts/WatchlistContext";
-import { useTradingMode } from "@/contexts/TradingModeContext";
-import { generateCandles } from "@/lib/mockData";
-import { generateSignal } from "@/lib/strategy";
-import { getSignalExplanation } from "@/lib/explain";
-import * as Haptics from "expo-haptics";
+import { useJournal } from "@/contexts/JournalContext";
+import { useSettings } from "@/contexts/SettingsContext";
+import { generateSignal, analyze } from "@/lib/strategy";
+import { explainSignal } from "@/lib/explain";
+import { calculateSize } from "@/lib/risk";
+import { formatPrice, formatMoney } from "@/lib/format";
+import type { Direction, MarketSymbol, Timeframe, TradingMode } from "@/lib/types";
 
-export default function SignalDetailScreen() {
-  const { id } = useLocalSearchParams();
-  const colors = useColors();
-  const insets = useSafeAreaInsets();
-  const router = useRouter();
+export default function SignalDetail() {
+  const c = useColors();
   const { t, isRTL, language } = useLanguage();
-  const { watchlist } = useWatchlist();
-  const { mode } = useTradingMode();
+  const router = useRouter();
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { openPaperTrade } = useJournal();
+  const { accountSize, riskPercent } = useSettings();
 
-  // Find the signal
-  const signal = React.useMemo(() => {
-    for (const sym of watchlist) {
-      const candles = generateCandles(sym, "H1", 50);
-      const sig = generateSignal(sym, "H1", mode, candles);
-      if (sig.id === id) return sig;
-      // In a real app we'd fetch by ID from DB. Here we regenerate or find.
-      // If not exact match by ID, just return the generated one for the symbol if it was passed via param,
-      // but here we just show the first active one for demo if ID doesn't match
-    }
-    // Fallback
-    const fallbackSym = watchlist[0] || "XAUUSD";
-    return generateSignal(fallbackSym, "H1", mode, generateCandles(fallbackSym, "H1", 50));
-  }, [id, watchlist, mode]);
+  // id format: SYMBOL-TIMEFRAME-MODE-stamp
+  const parsed = useMemo(() => {
+    if (!id) return null;
+    const decoded = decodeURIComponent(id as string);
+    const parts = decoded.split("-");
+    if (parts.length < 3) return null;
+    return {
+      symbol: parts[0] as MarketSymbol,
+      timeframe: parts[1] as Timeframe,
+      mode: parts[2] as TradingMode,
+    };
+  }, [id]);
 
-  const isBull = signal.direction === "BUY";
-  const dirColor = isBull ? colors.bullish : colors.bearish;
+  if (!parsed) {
+    return (
+      <SafeAreaView style={{ flex: 1, backgroundColor: c.background, alignItems: "center", justifyContent: "center" }}>
+        <Text style={{ color: c.mutedForeground }}>{t("none")}</Text>
+      </SafeAreaView>
+    );
+  }
 
-  const handlePaperTrade = () => {
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    alert("Paper trade opened!");
-  };
+  const analysis = useMemo(() => analyze(parsed.symbol, parsed.timeframe, parsed.mode), [parsed]);
+  const signal = useMemo(
+    () => generateSignal(parsed.symbol, parsed.timeframe, parsed.mode, analysis),
+    [parsed, analysis],
+  );
+  const reasons = useMemo(() => explainSignal(signal, language), [signal, language]);
+  const sizing = useMemo(() => {
+    if (signal.direction === "NEUTRAL") return null;
+    return calculateSize(signal.symbol, signal.entry, signal.sl, signal.tp1, { accountSize, riskPercent });
+  }, [signal, accountSize, riskPercent]);
+
+  const W = Dimensions.get("window").width;
+  const chartH = 280;
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 20 }]}>
-        
-        <View style={styles.header}>
-          <Text style={[styles.symbol, { color: colors.text }]}>{signal.symbol}</Text>
-          <View style={[styles.badge, { backgroundColor: dirColor + "20" }]}>
-            <Text style={{ color: dirColor, fontWeight: "bold" }}>{t(`signal.${signal.direction.toLowerCase()}`)}</Text>
+    <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: c.background }}>
+      <View
+        style={{
+          paddingHorizontal: 16,
+          paddingVertical: 10,
+          flexDirection: isRTL ? "row-reverse" : "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+          borderBottomWidth: 1,
+          borderBottomColor: c.border,
+        }}
+      >
+        <Pressable onPress={() => router.back()} hitSlop={8}>
+          <SymbolView
+            name={isRTL ? "chevron.right" : "chevron.left"}
+            size={18}
+            tintColor={c.foreground}
+            fallback={<Text style={{ color: c.foreground, fontSize: 16 }}>‹</Text>}
+          />
+        </Pressable>
+        <Text style={{ color: c.foreground, fontFamily: "Inter_700Bold", fontSize: 16 }}>
+          {signal.symbol} • {signal.timeframe}
+        </Text>
+        <View style={{ width: 18 }} />
+      </View>
+
+      <ScrollView contentContainerStyle={{ paddingBottom: 140 }}>
+        {/* Header card */}
+        <View style={{ paddingHorizontal: 16, paddingTop: 14 }}>
+          <Card padding={16}>
+            <View style={{ flexDirection: isRTL ? "row-reverse" : "row", alignItems: "center", gap: 14 }}>
+              <ConfidenceRing value={signal.confidence} size={72} stroke={6} />
+              <View style={{ flex: 1 }}>
+                <SignalBadge state={signal.state} size="md" />
+                <Text style={{ color: c.foreground, fontFamily: "Inter_700Bold", fontSize: 20, marginTop: 6 }}>
+                  {signal.symbol}
+                </Text>
+                <Text style={{ color: c.mutedForeground, fontSize: 11, marginTop: 2 }}>
+                  {signal.mode} • {signal.timeframe} • R/R {signal.rr}
+                </Text>
+              </View>
+            </View>
+          </Card>
+        </View>
+
+        {/* Chart */}
+        <View style={{ marginTop: 14 }}>
+          <CandleChart
+            analysis={analysis}
+            symbol={signal.symbol}
+            width={W}
+            height={chartH}
+            layers={{ ...DEFAULT_LAYERS, fvg: true, structure: true, sr: true }}
+            setup={
+              signal.direction !== "NEUTRAL"
+                ? {
+                    entry: signal.entry,
+                    sl: signal.sl,
+                    tp1: signal.tp1,
+                    tp2: signal.tp2,
+                    tp3: signal.tp3,
+                    direction: signal.direction,
+                  }
+                : null
+            }
+            showHeader={false}
+          />
+        </View>
+
+        {/* Levels */}
+        {signal.direction !== "NEUTRAL" ? (
+          <Section title={t("signals_setup")}>
+            <View style={{ paddingHorizontal: 16 }}>
+              <Card padding={12}>
+                <View style={{ flexDirection: isRTL ? "row-reverse" : "row", flexWrap: "wrap" }}>
+                  {[
+                    { l: t("entry"), v: formatPrice(signal.symbol, signal.entry), col: c.foreground },
+                    { l: t("sl"), v: formatPrice(signal.symbol, signal.sl), col: c.bearish },
+                    { l: t("tp1"), v: formatPrice(signal.symbol, signal.tp1), col: c.bullish },
+                    { l: t("tp2"), v: formatPrice(signal.symbol, signal.tp2), col: c.bullish },
+                    { l: t("tp3"), v: formatPrice(signal.symbol, signal.tp3), col: c.bullish },
+                    { l: t("rr"), v: String(signal.rr), col: c.primary },
+                  ].map((cell) => (
+                    <View key={cell.l} style={{ width: "33.333%", padding: 4 }}>
+                      <View style={{ backgroundColor: c.muted, borderRadius: 8, padding: 10 }}>
+                        <Text style={{ color: c.mutedForeground, fontSize: 9 }}>{cell.l}</Text>
+                        <Text style={{ color: cell.col, fontFamily: "Inter_700Bold", fontSize: 13, marginTop: 2 }}>
+                          {cell.v}
+                        </Text>
+                      </View>
+                    </View>
+                  ))}
+                </View>
+              </Card>
+            </View>
+          </Section>
+        ) : null}
+
+        {/* Sizing */}
+        {sizing ? (
+          <Section title={t("portfolio_risk_calc")}>
+            <View style={{ paddingHorizontal: 16 }}>
+              <Card padding={14}>
+                <SizingRow l={t("portfolio_lot_size")} v={sizing.lotSize.toFixed(4)} c={c} />
+                <SizingRow l={t("portfolio_units")} v={sizing.units.toFixed(2)} c={c} />
+                <SizingRow l={t("risk_amount")} v={formatMoney(sizing.riskAmount)} c={c} valueColor={c.bearish} />
+                <SizingRow l={t("potential_reward")} v={formatMoney(sizing.potentialReward)} c={c} valueColor={c.bullish} />
+              </Card>
+            </View>
+          </Section>
+        ) : null}
+
+        {/* Factors */}
+        <Section title={t("signals_factors")}>
+          <View style={{ paddingHorizontal: 16 }}>
+            <Card padding={12}>
+              <FactorGrid factors={signal.factorScores} />
+            </Card>
           </View>
-        </View>
+        </Section>
 
-        <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <View style={styles.priceGrid}>
-            <View style={styles.priceCol}>
-              <Text style={[styles.priceLabel, { color: colors.mutedForeground }]}>{t("signal.entry")}</Text>
-              <Text style={[styles.priceValue, { color: colors.text }]}>{signal.entry.toFixed(5)}</Text>
-            </View>
-            <View style={styles.priceCol}>
-              <Text style={[styles.priceLabel, { color: colors.mutedForeground }]}>{t("signal.sl")}</Text>
-              <Text style={[styles.priceValue, { color: colors.destructive }]}>{signal.sl.toFixed(5)}</Text>
-            </View>
-            <View style={styles.priceCol}>
-              <Text style={[styles.priceLabel, { color: colors.mutedForeground }]}>{t("signal.tp")} 1</Text>
-              <Text style={[styles.priceValue, { color: colors.success }]}>{signal.tp1.toFixed(5)}</Text>
-            </View>
+        {/* Reasons / explanation */}
+        <Section title={t("signals_explain")}>
+          <View style={{ paddingHorizontal: 16 }}>
+            <Card padding={14}>
+              {reasons.map((r, i) => (
+                <View
+                  key={i}
+                  style={{
+                    flexDirection: isRTL ? "row-reverse" : "row",
+                    alignItems: "flex-start",
+                    paddingVertical: 6,
+                    gap: 10,
+                  }}
+                >
+                  <View
+                    style={{
+                      width: 6,
+                      height: 6,
+                      borderRadius: 3,
+                      backgroundColor: c.primary,
+                      marginTop: 6,
+                    }}
+                  />
+                  <Text style={{ color: c.foreground, fontSize: 12, lineHeight: 18, flex: 1 }}>{r}</Text>
+                </View>
+              ))}
+            </Card>
           </View>
-        </View>
+        </Section>
 
-        <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <Text style={[styles.sectionTitle, { color: colors.text, textAlign: isRTL ? "right" : "left" }]}>
-            Analysis
-          </Text>
-          <Text style={{ color: colors.mutedForeground, lineHeight: 24, textAlign: isRTL ? "right" : "left" }}>
-            {getSignalExplanation(signal, language)}
-          </Text>
-        </View>
-
-        <TouchableOpacity 
-          style={[styles.btn, { backgroundColor: colors.primary }]}
-          onPress={handlePaperTrade}
-        >
-          <Text style={[styles.btnText, { color: colors.primaryForeground }]}>Paper Trade</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={[styles.btn, { backgroundColor: colors.secondary, marginTop: 8 }]}
-          onPress={() => router.back()}
-        >
-          <Text style={[styles.btnText, { color: colors.secondaryForeground }]}>{t("general.close")}</Text>
-        </TouchableOpacity>
+        {/* CTA */}
+        {signal.direction !== "NEUTRAL" && sizing ? (
+          <View style={{ paddingHorizontal: 16, marginTop: 18 }}>
+            <Pressable
+              onPress={() => {
+                openPaperTrade({
+                  signalId: signal.id,
+                  symbol: signal.symbol,
+                  direction: signal.direction as Direction,
+                  entry: signal.entry,
+                  sl: signal.sl,
+                  tp1: signal.tp1,
+                  tp2: signal.tp2,
+                  tp3: signal.tp3,
+                  size: sizing.lotSize,
+                  mode: signal.mode,
+                });
+                router.back();
+              }}
+              style={{
+                backgroundColor: c.primary,
+                paddingVertical: 14,
+                borderRadius: 12,
+                alignItems: "center",
+              }}
+            >
+              <Text style={{ color: c.primaryForeground, fontFamily: "Inter_700Bold", fontSize: 15 }}>
+                {t("signals_paper_trade")}
+              </Text>
+            </Pressable>
+          </View>
+        ) : null}
       </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+function SizingRow({ l, v, c, valueColor }: { l: string; v: string; c: any; valueColor?: string }) {
+  return (
+    <View style={{ flexDirection: "row", justifyContent: "space-between", paddingVertical: 4 }}>
+      <Text style={{ color: c.mutedForeground, fontSize: 11 }}>{l}</Text>
+      <Text style={{ color: valueColor ?? c.foreground, fontSize: 13, fontFamily: "Inter_700Bold" }}>{v}</Text>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1 },
-  scroll: { padding: 16, gap: 16 },
-  header: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  symbol: { fontSize: 32, fontWeight: "bold" },
-  badge: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 },
-  card: { padding: 20, borderRadius: 16, borderWidth: 1 },
-  priceGrid: { flexDirection: "row", justifyContent: "space-between" },
-  priceCol: { alignItems: "center" },
-  priceLabel: { fontSize: 14, marginBottom: 4 },
-  priceValue: { fontSize: 18, fontWeight: "bold", fontVariant: ["tabular-nums"] },
-  sectionTitle: { fontSize: 18, fontWeight: "bold", marginBottom: 12 },
-  btn: { padding: 16, borderRadius: 12, alignItems: "center", marginTop: 8 },
-  btnText: { fontSize: 16, fontWeight: "bold" }
-});

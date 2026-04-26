@@ -5,160 +5,92 @@ import { Icon, Label, NativeTabs } from "expo-router/unstable-native-tabs";
 import { SymbolView } from "expo-symbols";
 import { Feather } from "@expo/vector-icons";
 import React from "react";
-import { Platform, StyleSheet, View, useColorScheme } from "react-native";
+import { Platform, StyleSheet, View } from "react-native";
 
-import { useColors } from "@/hooks/useColors";
+import { useColors, useTheme } from "@/contexts/ThemeContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 
 function NativeTabLayout() {
+  const { t } = useLanguage();
   return (
     <NativeTabs>
       <NativeTabs.Trigger name="index">
         <Icon sf={{ default: "chart.bar", selected: "chart.bar.fill" }} />
-        <Label>Markets</Label>
+        <Label>{t("tab_markets")}</Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="chart">
         <Icon sf={{ default: "chart.xyaxis.line" }} />
-        <Label>Chart</Label>
+        <Label>{t("tab_chart")}</Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="signals">
         <Icon sf={{ default: "bell.badge", selected: "bell.badge.fill" }} />
-        <Label>Signals</Label>
+        <Label>{t("tab_signals")}</Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="backtest">
         <Icon sf={{ default: "flask", selected: "flask.fill" }} />
-        <Label>Lab</Label>
+        <Label>{t("tab_lab")}</Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="portfolio">
         <Icon sf={{ default: "briefcase", selected: "briefcase.fill" }} />
-        <Label>Portfolio</Label>
+        <Label>{t("tab_portfolio")}</Label>
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="alerts">
+        <Icon sf={{ default: "bell", selected: "bell.fill" }} />
+        <Label>{t("tab_alerts")}</Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="settings">
         <Icon sf={{ default: "gearshape", selected: "gearshape.fill" }} />
-        <Label>Settings</Label>
+        <Label>{t("tab_settings")}</Label>
       </NativeTabs.Trigger>
     </NativeTabs>
   );
 }
 
 function ClassicTabLayout() {
-  const colors = useColors();
-  const colorScheme = useColorScheme();
-  const isDark = colorScheme === "dark";
+  const c = useColors();
+  const { resolved } = useTheme();
+  const isDark = resolved !== "light";
   const isIOS = Platform.OS === "ios";
   const isWeb = Platform.OS === "web";
   const { t } = useLanguage();
 
+  const sfIcon = (sf: string, fallback: keyof typeof Feather.glyphMap) => ({ color }: { color: string }) =>
+    isIOS ? <SymbolView name={sf as any} tintColor={color} size={24} /> : <Feather name={fallback} size={22} color={color} />;
+
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: colors.mutedForeground,
-        headerShown: true,
+        tabBarActiveTintColor: c.primary,
+        tabBarInactiveTintColor: c.mutedForeground,
+        headerShown: false,
         tabBarStyle: {
           position: "absolute",
-          backgroundColor: isIOS ? "transparent" : colors.background,
+          backgroundColor: isIOS ? "transparent" : c.background,
           borderTopWidth: isWeb ? 1 : 0,
-          borderTopColor: colors.border,
+          borderTopColor: c.border,
           elevation: 0,
           ...(isWeb ? { height: 84 } : {}),
         },
         tabBarBackground: () =>
           isIOS ? (
-            <BlurView
-              intensity={100}
-              tint={isDark ? "dark" : "light"}
-              style={StyleSheet.absoluteFill}
-            />
+            <BlurView intensity={100} tint={isDark ? "dark" : "light"} style={StyleSheet.absoluteFill} />
           ) : isWeb ? (
-            <View
-              style={[
-                StyleSheet.absoluteFill,
-                { backgroundColor: colors.background },
-              ]}
-            />
+            <View style={[StyleSheet.absoluteFill, { backgroundColor: c.background }]} />
           ) : null,
       }}
     >
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: t("nav.markets"),
-          tabBarIcon: ({ color }) =>
-            isIOS ? (
-              <SymbolView name="chart.bar" tintColor={color} size={24} />
-            ) : (
-              <Feather name="bar-chart-2" size={22} color={color} />
-            ),
-        }}
-      />
-      <Tabs.Screen
-        name="chart"
-        options={{
-          title: t("nav.chart"),
-          tabBarIcon: ({ color }) =>
-            isIOS ? (
-              <SymbolView name="chart.xyaxis.line" tintColor={color} size={24} />
-            ) : (
-              <Feather name="activity" size={22} color={color} />
-            ),
-        }}
-      />
-      <Tabs.Screen
-        name="signals"
-        options={{
-          title: t("nav.signals"),
-          tabBarIcon: ({ color }) =>
-            isIOS ? (
-              <SymbolView name="bell.badge" tintColor={color} size={24} />
-            ) : (
-              <Feather name="bell" size={22} color={color} />
-            ),
-        }}
-      />
-      <Tabs.Screen
-        name="backtest"
-        options={{
-          title: t("nav.backtest"),
-          tabBarIcon: ({ color }) =>
-            isIOS ? (
-              <SymbolView name="flask" tintColor={color} size={24} />
-            ) : (
-              <Feather name="filter" size={22} color={color} />
-            ),
-        }}
-      />
-      <Tabs.Screen
-        name="portfolio"
-        options={{
-          title: t("nav.portfolio"),
-          tabBarIcon: ({ color }) =>
-            isIOS ? (
-              <SymbolView name="briefcase" tintColor={color} size={24} />
-            ) : (
-              <Feather name="briefcase" size={22} color={color} />
-            ),
-        }}
-      />
-      <Tabs.Screen
-        name="settings"
-        options={{
-          title: t("nav.settings"),
-          tabBarIcon: ({ color }) =>
-            isIOS ? (
-              <SymbolView name="gearshape" tintColor={color} size={24} />
-            ) : (
-              <Feather name="settings" size={22} color={color} />
-            ),
-        }}
-      />
+      <Tabs.Screen name="index" options={{ title: t("tab_markets"), tabBarIcon: sfIcon("chart.bar", "bar-chart-2") }} />
+      <Tabs.Screen name="chart" options={{ title: t("tab_chart"), tabBarIcon: sfIcon("chart.xyaxis.line", "activity") }} />
+      <Tabs.Screen name="signals" options={{ title: t("tab_signals"), tabBarIcon: sfIcon("bell.badge", "bell") }} />
+      <Tabs.Screen name="backtest" options={{ title: t("tab_lab"), tabBarIcon: sfIcon("flask", "filter") }} />
+      <Tabs.Screen name="portfolio" options={{ title: t("tab_portfolio"), tabBarIcon: sfIcon("briefcase", "briefcase") }} />
+      <Tabs.Screen name="alerts" options={{ title: t("tab_alerts"), tabBarIcon: sfIcon("bell", "alert-circle") }} />
+      <Tabs.Screen name="settings" options={{ title: t("tab_settings"), tabBarIcon: sfIcon("gearshape", "settings") }} />
     </Tabs>
   );
 }
 
 export default function TabLayout() {
-  if (isLiquidGlassAvailable()) {
-    return <NativeTabLayout />;
-  }
+  if (isLiquidGlassAvailable()) return <NativeTabLayout />;
   return <ClassicTabLayout />;
 }

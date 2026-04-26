@@ -1,64 +1,51 @@
-import React from "react";
-import { ScrollView, TouchableOpacity, Text, StyleSheet } from "react-native";
-import { useColors } from "@/hooks/useColors";
-import { useTradingMode } from "@/contexts/TradingModeContext";
-import { TradingMode } from "@/lib/types";
+import { ScrollView, Pressable, Text } from "react-native";
 
-const MODES: TradingMode[] = ["Scalp Fast", "Balanced", "Institutional", "Swing", "Day", "Medium", "Long"];
+import { useColors } from "@/contexts/ThemeContext";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { ALL_MODES } from "@/lib/modes";
+import type { TradingMode } from "@/lib/types";
 
-export function ModeSwitcher() {
-  const colors = useColors();
-  const { mode, setMode } = useTradingMode();
+interface ModeSwitcherProps {
+  value: TradingMode;
+  onChange: (m: TradingMode) => void;
+}
 
+export function ModeSwitcher({ value, onChange }: ModeSwitcherProps) {
+  const c = useColors();
+  const { isRTL } = useLanguage();
   return (
-    <ScrollView 
-      horizontal 
+    <ScrollView
+      horizontal
       showsHorizontalScrollIndicator={false}
-      contentContainerStyle={styles.container}
+      contentContainerStyle={{ paddingHorizontal: 16, gap: 8, flexDirection: isRTL ? "row-reverse" : "row" }}
     >
-      {MODES.map((m) => {
-        const isActive = mode === m;
+      {ALL_MODES.map((m) => {
+        const active = m === value;
         return (
-          <TouchableOpacity
+          <Pressable
             key={m}
-            onPress={() => setMode(m)}
-            style={[
-              styles.chip,
-              { 
-                backgroundColor: isActive ? colors.primary : colors.card,
-                borderColor: isActive ? colors.primary : colors.border
-              }
-            ]}
+            onPress={() => onChange(m)}
+            style={{
+              paddingHorizontal: 14,
+              paddingVertical: 8,
+              borderRadius: 999,
+              backgroundColor: active ? c.primary : c.card,
+              borderWidth: 1,
+              borderColor: active ? c.primary : c.border,
+            }}
           >
             <Text
-              style={[
-                styles.text,
-                { color: isActive ? colors.primaryForeground : colors.text }
-              ]}
+              style={{
+                color: active ? c.primaryForeground : c.foreground,
+                fontFamily: "Inter_600SemiBold",
+                fontSize: 12,
+              }}
             >
               {m}
             </Text>
-          </TouchableOpacity>
+          </Pressable>
         );
       })}
     </ScrollView>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    gap: 8,
-  },
-  chip: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 20,
-    borderWidth: 1,
-  },
-  text: {
-    fontSize: 14,
-    fontWeight: "600",
-  },
-});

@@ -19,6 +19,8 @@ import { LanguageProvider } from "@/contexts/LanguageContext";
 import { TradingModeProvider } from "@/contexts/TradingModeContext";
 import { WatchlistProvider } from "@/contexts/WatchlistContext";
 import { JournalProvider } from "@/contexts/JournalContext";
+import { SettingsProvider } from "@/contexts/SettingsContext";
+import { AlertsProvider } from "@/contexts/AlertsContext";
 
 SplashScreen.preventAutoHideAsync();
 const queryClient = new QueryClient();
@@ -27,6 +29,7 @@ function RootLayoutNav() {
   return (
     <Stack screenOptions={{ headerBackTitle: "Back", headerShown: false }}>
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      <Stack.Screen name="signal" options={{ headerShown: false, presentation: "modal" }} />
     </Stack>
   );
 }
@@ -40,9 +43,7 @@ export default function RootLayout() {
   });
 
   useEffect(() => {
-    if (fontsLoaded || fontError) {
-      SplashScreen.hideAsync();
-    }
+    if (fontsLoaded || fontError) SplashScreen.hideAsync();
   }, [fontsLoaded, fontError]);
 
   if (!fontsLoaded && !fontError) return null;
@@ -53,17 +54,21 @@ export default function RootLayout() {
         <QueryClientProvider client={queryClient}>
           <ThemeProvider>
             <LanguageProvider>
-              <TradingModeProvider>
-                <WatchlistProvider>
-                  <JournalProvider>
-                    <GestureHandlerRootView style={{ flex: 1 }}>
-                      <KeyboardProvider>
-                        <RootLayoutNav />
-                      </KeyboardProvider>
-                    </GestureHandlerRootView>
-                  </JournalProvider>
-                </WatchlistProvider>
-              </TradingModeProvider>
+              <SettingsProvider>
+                <TradingModeProvider>
+                  <WatchlistProvider>
+                    <JournalProvider>
+                      <AlertsProvider>
+                        <GestureHandlerRootView style={{ flex: 1 }}>
+                          <KeyboardProvider>
+                            <RootLayoutNav />
+                          </KeyboardProvider>
+                        </GestureHandlerRootView>
+                      </AlertsProvider>
+                    </JournalProvider>
+                  </WatchlistProvider>
+                </TradingModeProvider>
+              </SettingsProvider>
             </LanguageProvider>
           </ThemeProvider>
         </QueryClientProvider>

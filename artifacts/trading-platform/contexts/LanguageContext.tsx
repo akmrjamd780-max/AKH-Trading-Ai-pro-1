@@ -1,14 +1,13 @@
-import { createContext, useContext, useState, useEffect, ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
-import { translations } from "@/lib/i18n";
-
-type Language = "en" | "ar";
+import { translations, type TranslationKey } from "@/lib/i18n";
+import type { Language } from "@/lib/types";
 
 interface LanguageContextValue {
   language: Language;
   setLanguage: (lang: Language) => void;
-  t: (key: string) => string;
+  t: (key: TranslationKey) => string;
   isRTL: boolean;
   dir: "rtl" | "ltr";
 }
@@ -26,26 +25,27 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     AsyncStorage.getItem("sahm_language").then((saved) => {
-      if (saved) setLanguageState(saved as Language);
+      if (saved === "ar" || saved === "en") setLanguageState(saved);
     });
   }, []);
 
-  const setLanguage = (lang: Language) => {
+  const setLanguage = useCallback((lang: Language) => {
     setLanguageState(lang);
     AsyncStorage.setItem("sahm_language", lang);
-    // Note: I18nManager changes require a reload to take effect fully on native,
-    // but we handle UI direction manually for immediate feedback.
-  };
+  }, []);
 
-  const t = (key: string) => {
-    return translations[key]?.[language] || key;
-  };
+  const t = useCallback(
+    (key: TranslationKey): string => {
+      const dict = translations[language] as Record<string, string>;
+      return dict[key] ?? (translations.en as Record<string, string>)[key] ?? key;
+    },
+    [language],
+  );
 
   const isRTL = language === "ar";
-  const dir = isRTL ? "rtl" : "ltr";
 
   return (
-    <LanguageContext.Provider value={{ language, setLanguage, t, isRTL, dir }}>
+    <LanguageContext.Provider value={{ language, setLanguage, t, isRTL, dir: isRTL ? "rtl" : "ltr" }}>
       {children}
     </LanguageContext.Provider>
   );
