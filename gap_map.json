@@ -1,0 +1,187 @@
+{
+  "version": "2026-04-30",
+  "domain": "Sahm bilingual Expo Go trading platform",
+  "categories": {
+    "data_providers": {
+      "delivered": [
+        {
+          "id": "yahoo_provider",
+          "summary": "Yahoo OHLCV via /api/candles, with cache + 8s timeout + fallback",
+          "files": ["artifacts/api-server/src/routes/marketdata.ts", "artifacts/trading-platform/lib/dataProviders.ts"]
+        },
+        {
+          "id": "binance_provider",
+          "summary": "Binance kline fetch wired in but geo-blocked from Replit IP. Auto-fallback to Yahoo.",
+          "files": ["artifacts/api-server/src/routes/marketdata.ts"]
+        },
+        {
+          "id": "in_memory_cache",
+          "summary": "TTL cache per (symbol, tf) with stale-on-error response",
+          "files": ["artifacts/trading-platform/lib/dataProviders.ts"]
+        }
+      ],
+      "gaps": [
+        {
+          "id": "dukascopy_direct",
+          "summary": "Native Dukascopy JForex feed is not reachable from Expo Go without backend SDK; Yahoo provides equivalent symbols",
+          "severity": "low"
+        },
+        {
+          "id": "websocket_stream",
+          "summary": "All quotes are HTTP polled. WS streaming would require sticky proxy + backoff strategy",
+          "severity": "medium"
+        }
+      ]
+    },
+    "ai_chat": {
+      "delivered": [
+        {
+          "id": "anthropic_proxy",
+          "summary": "Replit AI Integrations Anthropic SDK wired into api-server",
+          "files": ["lib/integrations-anthropic-ai/", "artifacts/api-server/src/routes/chat.ts"]
+        },
+        {
+          "id": "context_aware_prompt",
+          "summary": "POST /api/chat receives messages + market snapshot (symbol, TF, mode, signal, readings, zones, patterns) and forwards to claude-sonnet-4-6",
+          "files": ["artifacts/api-server/src/routes/chat.ts"]
+        },
+        {
+          "id": "chat_screen",
+          "summary": "Chat tab with quick-prompts, refresh-context, clear, language-aware reply",
+          "files": ["artifacts/trading-platform/app/(tabs)/chat.tsx"]
+        }
+      ],
+      "gaps": [
+        {
+          "id": "persisted_history",
+          "summary": "Chat history is not persisted across app restart; could be added via AsyncStorage",
+          "severity": "low"
+        }
+      ]
+    },
+    "indicators": {
+      "delivered": [
+        {
+          "id": "core",
+          "summary": "EMA, SMA, ATR, RSI, MACD, ADX, BB, VWAP",
+          "files": ["artifacts/trading-platform/lib/indicators.ts"]
+        },
+        {
+          "id": "advanced",
+          "summary": "WMA, HMA, Stochastic, CCI, MFI, Williams %R, Ichimoku Tenkan/Kijun, OBV, Fibonacci, Pivots, candle patterns, indicator readings + verdicts",
+          "files": ["artifacts/trading-platform/lib/indicators_advanced.ts"]
+        }
+      ],
+      "gaps": [
+        {
+          "id": "ichimoku_full",
+          "summary": "Senkou A/B and Chikou not rendered — only Tenkan/Kijun computed",
+          "severity": "low"
+        }
+      ]
+    },
+    "analysis_engine": {
+      "delivered": [
+        {
+          "id": "deep_analysis",
+          "summary": "analyzeDeep returns Analysis + readings + reversalProb + reliability + fib + pivots",
+          "files": ["artifacts/trading-platform/lib/analysisEngine.ts"]
+        },
+        {
+          "id": "signal_builder",
+          "summary": "buildSignalFromDeep merges aggregated verdict with mode preset to produce Signal with TP1-3/SL/RR",
+          "files": ["artifacts/trading-platform/lib/analysisEngine.ts"]
+        },
+        {
+          "id": "continuous_polling",
+          "summary": "Chart screen polls every 15s when continuous mode is on; manual Analyze always available",
+          "files": ["artifacts/trading-platform/app/(tabs)/chart.tsx"]
+        }
+      ],
+      "gaps": [
+        {
+          "id": "mtf_confluence",
+          "summary": "Multi-timeframe confirmation flag exists in mode preset but is not yet computed in analyzeDeep",
+          "severity": "medium"
+        }
+      ]
+    },
+    "ui_chart": {
+      "delivered": [
+        {
+          "id": "pinch_zoom",
+          "summary": "Two-finger pinch resizes window, single-finger drag pans",
+          "files": ["artifacts/trading-platform/components/CandleChart.tsx"]
+        },
+        {
+          "id": "fib_overlay",
+          "summary": "Fibonacci ratios drawn as dashed lines with labels; toggle in IndicatorPanel",
+          "files": ["artifacts/trading-platform/components/CandleChart.tsx", "artifacts/trading-platform/components/IndicatorPanel.tsx"]
+        },
+        {
+          "id": "setup_table",
+          "summary": "SetupTable rendered directly below chart (Entry/SL/TP1-3 + R:R)",
+          "files": ["artifacts/trading-platform/components/SetupTable.tsx"]
+        },
+        {
+          "id": "verdict_table",
+          "summary": "IndicatorVerdictTable lists each reading with BUY/SELL/NEUTRAL + weight",
+          "files": ["artifacts/trading-platform/components/IndicatorVerdictTable.tsx"]
+        },
+        {
+          "id": "liquidity_panel",
+          "summary": "LiquidityPanel shows top 3 buy-side and sell-side pools with %distance",
+          "files": ["artifacts/trading-platform/components/LiquidityPanel.tsx"]
+        },
+        {
+          "id": "dropdowns",
+          "summary": "Reusable Dropdown for TF and mode selection on Chart and Chat",
+          "files": ["artifacts/trading-platform/components/Dropdown.tsx"]
+        }
+      ],
+      "gaps": [
+        {
+          "id": "drawing_tools",
+          "summary": "User-drawn trend lines and rectangles not yet supported",
+          "severity": "medium"
+        }
+      ]
+    },
+    "settings_and_registry": {
+      "delivered": [
+        {
+          "id": "mode_overrides",
+          "summary": "Per-mode parameter override stored in AsyncStorage; getModePreset merges base + overrides",
+          "files": ["artifacts/trading-platform/lib/modeSettings.ts"]
+        },
+        {
+          "id": "custom_registry",
+          "summary": "Custom indicators and strategies persisted in AsyncStorage with typed CRUD helpers",
+          "files": ["artifacts/trading-platform/lib/customRegistry.ts"]
+        }
+      ],
+      "gaps": [
+        {
+          "id": "registry_ui",
+          "summary": "Settings/Lab tab does not yet expose the custom registry editor; APIs and i18n are ready",
+          "severity": "medium"
+        },
+        {
+          "id": "mode_tuning_ui",
+          "summary": "Settings tab does not yet expose advanced mode tuning sliders; APIs and i18n are ready",
+          "severity": "medium"
+        }
+      ]
+    },
+    "i18n": {
+      "delivered": [
+        {
+          "id": "extended_keys",
+          "summary": "All chart, setup, verdict, liquidity, chat, registry, and mode-tuning strings translated to English and Arabic",
+          "files": ["artifacts/trading-platform/lib/i18n.ts"]
+        }
+      ],
+      "gaps": []
+    }
+  }
+}

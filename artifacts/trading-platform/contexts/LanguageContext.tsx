@@ -7,7 +7,7 @@ import type { Language } from "@/lib/types";
 interface LanguageContextValue {
   language: Language;
   setLanguage: (lang: Language) => void;
-  t: (key: TranslationKey) => string;
+  t: (key: TranslationKey | string, fallback?: string) => string;
   isRTL: boolean;
   dir: "rtl" | "ltr";
 }
@@ -35,9 +35,9 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const t = useCallback(
-    (key: TranslationKey): string => {
+    (key: TranslationKey | string, fallback?: string): string => {
       const dict = translations[language] as Record<string, string>;
-      return dict[key] ?? (translations.en as Record<string, string>)[key] ?? key;
+      return dict[key] ?? (translations.en as Record<string, string>)[key] ?? fallback ?? key;
     },
     [language],
   );

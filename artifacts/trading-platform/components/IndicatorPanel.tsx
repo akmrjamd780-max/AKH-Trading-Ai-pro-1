@@ -16,6 +16,7 @@ export interface ChartLayers {
   fvg: boolean;
   structure: boolean;
   liquidity: boolean;
+  fib: boolean;
 }
 
 export const DEFAULT_LAYERS: ChartLayers = {
@@ -29,6 +30,7 @@ export const DEFAULT_LAYERS: ChartLayers = {
   fvg: true,
   structure: true,
   liquidity: false,
+  fib: true,
 };
 
 interface Row {
@@ -47,6 +49,7 @@ const ROWS: Row[] = [
   { key: "fvg", labelKey: "indicator_fvg" },
   { key: "structure", labelKey: "indicator_structure" },
   { key: "liquidity", labelKey: "indicator_liquidity" },
+  { key: "fib", labelKey: "ind_fib" },
 ];
 
 export function IndicatorPanel({

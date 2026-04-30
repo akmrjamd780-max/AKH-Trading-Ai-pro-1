@@ -26,6 +26,10 @@ function NativeTabLayout() {
         <Icon sf={{ default: "bell.badge", selected: "bell.badge.fill" }} />
         <Label>{t("tab_signals")}</Label>
       </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="chat">
+        <Icon sf={{ default: "bubble.left.and.bubble.right", selected: "bubble.left.and.bubble.right.fill" }} />
+        <Label>{t("tab_chat")}</Label>
+      </NativeTabs.Trigger>
       <NativeTabs.Trigger name="backtest">
         <Icon sf={{ default: "flask", selected: "flask.fill" }} />
         <Label>{t("tab_lab")}</Label>
@@ -82,6 +86,7 @@ function ClassicTabLayout() {
       <Tabs.Screen name="index" options={{ title: t("tab_markets"), tabBarIcon: sfIcon("chart.bar", "bar-chart-2") }} />
       <Tabs.Screen name="chart" options={{ title: t("tab_chart"), tabBarIcon: sfIcon("chart.xyaxis.line", "activity") }} />
       <Tabs.Screen name="signals" options={{ title: t("tab_signals"), tabBarIcon: sfIcon("bell.badge", "bell") }} />
+      <Tabs.Screen name="chat" options={{ title: t("tab_chat"), tabBarIcon: sfIcon("bubble.left.and.bubble.right", "message-circle") }} />
       <Tabs.Screen name="backtest" options={{ title: t("tab_lab"), tabBarIcon: sfIcon("flask", "filter") }} />
       <Tabs.Screen name="portfolio" options={{ title: t("tab_portfolio"), tabBarIcon: sfIcon("briefcase", "briefcase") }} />
       <Tabs.Screen name="alerts" options={{ title: t("tab_alerts"), tabBarIcon: sfIcon("bell", "alert-circle") }} />

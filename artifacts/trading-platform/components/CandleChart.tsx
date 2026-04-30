@@ -25,6 +25,12 @@ import type {
 } from "@/lib/types";
 import type { ChartLayers } from "./IndicatorPanel";
 
+interface FibOverlay {
+  swingHigh: number;
+  swingLow: number;
+  levels: { ratio: number; price: number }[];
+}
+
 interface ChartProps {
   analysis: Analysis;
   symbol: MarketSymbol;
@@ -33,6 +39,7 @@ interface ChartProps {
   layers: ChartLayers;
   setup?: { entry: number; sl: number; tp1: number; tp2: number; tp3: number; direction: "BUY" | "SELL" } | null;
   showHeader?: boolean;
+  fib?: FibOverlay | null;
 }
 
 const PRICE_AXIS_W = 64;
@@ -48,6 +55,7 @@ export function CandleChart({
   layers,
   setup,
   showHeader = true,
+  fib,
 }: ChartProps) {
   const c = useColors();
   const { t } = useLanguage();
@@ -55,6 +63,7 @@ export function CandleChart({
   const candles = analysis.candles;
 
   const [visible, setVisible] = useState({ start: Math.max(0, candles.length - 80), count: 80 });
+  const pinchRef = useRef<{ startCount: number; startDist: number; centerStart: number } | null>(null);
   const [crosshair, setCrosshair] = useState<{ x: number; y: number } | null>(null);
   const dragRef = useRef<{ startStart: number; startX: number } | null>(null);
 
@@ -119,11 +128,21 @@ export function CandleChart({
   }, [yMin, yMax]);
 
   // ----- Pan responder for crosshair + drag scroll -----
-  const pan = useRef(
+  const pan = useMemo(() =>
     PanResponder.create({
       onStartShouldSetPanResponder: () => true,
       onMoveShouldSetPanResponder: () => true,
       onPanResponderGrant: (e: GestureResponderEvent) => {
+        const touches = e.nativeEvent.touches;
+        if (touches && touches.length >= 2) {
+          const dx = touches[0]!.pageX - touches[1]!.pageX;
+          const dy = touches[0]!.pageY - touches[1]!.pageY;
+          const dist = Math.sqrt(dx * dx + dy * dy);
+          pinchRef.current = { startCount: visible.count, startDist: Math.max(1, dist), centerStart: visible.start };
+          dragRef.current = null;
+          setCrosshair(null);
+          return;
+        }
         const { locationX, locationY } = e.nativeEvent;
         if (locationX < plotW && locationY < priceH) {
           setCrosshair({ x: locationX, y: locationY });
@@ -131,11 +150,24 @@ export function CandleChart({
         dragRef.current = { startStart: visible.start, startX: locationX };
       },
       onPanResponderMove: (e, g: PanResponderGestureState) => {
+        const touches = e.nativeEvent.touches;
+        if (touches && touches.length >= 2 && pinchRef.current) {
+          const dx = touches[0]!.pageX - touches[1]!.pageX;
+          const dy = touches[0]!.pageY - touches[1]!.pageY;
+          const dist = Math.sqrt(dx * dx + dy * dy);
+          const ratio = Math.max(1, dist) / pinchRef.current.startDist;
+          const newCount = clamp(Math.round(pinchRef.current.startCount / ratio), 20, candles.length);
+          const center = pinchRef.current.centerStart + pinchRef.current.startCount / 2;
+          const newStart = clamp(Math.round(center - newCount / 2), 0, Math.max(0, candles.length - newCount));
+          if (newCount !== visible.count || newStart !== visible.start) {
+            setVisible({ start: newStart, count: newCount });
+          }
+          return;
+        }
         const { locationX, locationY } = e.nativeEvent;
         if (locationX < plotW && locationY < priceH) {
           setCrosshair({ x: locationX, y: locationY });
         }
-        // scroll the window with horizontal drag
         if (dragRef.current) {
           const dxBars = Math.round(-g.dx / candleW);
           const newStart = clamp(dragRef.current.startStart + dxBars, 0, candles.length - visible.count);
@@ -144,10 +176,11 @@ export function CandleChart({
       },
       onPanResponderRelease: () => {
         dragRef.current = null;
+        pinchRef.current = null;
         setTimeout(() => setCrosshair(null), 1200);
       },
     }),
-  ).current;
+  [visible, candleW, plotW, priceH, candles.length]);
 
   const last = candles[candles.length - 1];
   const prev = candles[candles.length - 25] ?? candles[0];
@@ -333,6 +366,23 @@ export function CandleChart({
                 />
               );
             })}
+
+          {/* Fibonacci levels */}
+          {layers.fib && fib && fib.levels.length > 0
+            ? fib.levels.map((lv, idx) => {
+                const y = priceToY(lv.price);
+                if (y < 0 || y > priceH) return null;
+                return (
+                  <G key={`fib${idx}`}>
+                    <Line x1={0} x2={plotW} y1={y} y2={y} stroke={c.primary} strokeWidth={0.6} strokeDasharray="3,4" opacity={0.5} />
+                    <Rect x={2} y={y - 6} width={36} height={11} rx={2} fill={c.primary} opacity={0.85} />
+                    <SvgText x={4} y={y + 2} fontSize={8} fill={c.primaryForeground} fontFamily="Inter_700Bold">
+                      {(lv.ratio * 100).toFixed(1)}%
+                    </SvgText>
+                  </G>
+                );
+              })
+            : null}
 
           {/* Candles */}
           {visibleCandles.map((cd, i) => {
