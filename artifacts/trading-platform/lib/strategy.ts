@@ -186,7 +186,13 @@ export function generateSignal(
 
   const entry = price;
   const sl = isBuy ? price - slDist : isSell ? price + slDist : price;
-  const tp1 = isBuy ? price + atrLast * preset.tp1AtrMul : isSell ? price - atrLast * preset.tp1AtrMul : price;
+
+  // Ensure TP distances are always valid (tp1AtrMul / slAtrMul > minRR by design in modes.ts)
+  const minTp1Dist = slDist * preset.minRR;
+  const rawTp1 = atrLast * preset.tp1AtrMul;
+  const tp1 = isBuy
+    ? price + Math.max(rawTp1, minTp1Dist)
+    : isSell ? price - Math.max(rawTp1, minTp1Dist) : price;
   const tp2 = isBuy ? price + atrLast * preset.tp2AtrMul : isSell ? price - atrLast * preset.tp2AtrMul : price;
   const tp3 = isBuy ? price + atrLast * preset.tp3AtrMul : isSell ? price - atrLast * preset.tp3AtrMul : price;
 

@@ -337,19 +337,34 @@ export function buildSignalFromDeep(args: {
   let tp2 = isBuy ? price + atrLast * preset.tp2AtrMul : isSell ? price - atrLast * preset.tp2AtrMul : price;
   let tp3 = isBuy ? price + atrLast * preset.tp3AtrMul : isSell ? price - atrLast * preset.tp3AtrMul : price;
 
-  // Use S/R or OB zones for TPs
+  // Minimum distances that preserve minRR — S/R snapping must never violate this
+  const minTp1Dist = slDist * preset.minRR;
+  const minTp2Dist = slDist * preset.minRR * 1.8;
+  const minTp3Dist = slDist * preset.minRR * 3.0;
+
+  // Use S/R or OB zones for TPs but only zones that are FAR ENOUGH away
   if (isBuy) {
-    const res = a.zones.resistance.map((r) => r.price).filter((p) => p > price).sort((x, y) => x - y);
-    const bearOB = a.orderBlocks.find((ob) => ob.type === "bear" && !ob.mitigated && ob.bottom > price);
-    if (res[0]) tp1 = Math.min(tp1, res[0]);
-    if (res[1]) tp2 = Math.min(tp2, res[1]);
-    if (bearOB) tp3 = Math.min(tp3, bearOB.bottom);
+    const res = a.zones.resistance.map((r) => r.price).filter((p) => p > price + minTp1Dist).sort((x, y) => x - y);
+    const res2 = a.zones.resistance.map((r) => r.price).filter((p) => p > price + minTp2Dist).sort((x, y) => x - y);
+    const bearOB = a.orderBlocks.find((ob) => ob.type === "bear" && !ob.mitigated && ob.bottom > price + minTp3Dist);
+    if (res[0] && res[0] < tp1) tp1 = res[0];
+    if (res2[0] && res2[0] < tp2) tp2 = res2[0];
+    if (bearOB && bearOB.bottom < tp3) tp3 = bearOB.bottom;
+    // Enforce minimum distances
+    tp1 = Math.max(tp1, price + minTp1Dist);
+    tp2 = Math.max(tp2, price + minTp2Dist);
+    tp3 = Math.max(tp3, price + minTp3Dist);
   } else if (isSell) {
-    const sup = a.zones.support.map((r) => r.price).filter((p) => p < price).sort((x, y) => y - x);
-    const bullOB = a.orderBlocks.find((ob) => ob.type === "bull" && !ob.mitigated && ob.top < price);
-    if (sup[0]) tp1 = Math.max(tp1, sup[0]);
-    if (sup[1]) tp2 = Math.max(tp2, sup[1]);
-    if (bullOB) tp3 = Math.max(tp3, bullOB.top);
+    const sup = a.zones.support.map((r) => r.price).filter((p) => p < price - minTp1Dist).sort((x, y) => y - x);
+    const sup2 = a.zones.support.map((r) => r.price).filter((p) => p < price - minTp2Dist).sort((x, y) => y - x);
+    const bullOB = a.orderBlocks.find((ob) => ob.type === "bull" && !ob.mitigated && ob.top < price - minTp3Dist);
+    if (sup[0] && sup[0] > tp1) tp1 = sup[0];
+    if (sup2[0] && sup2[0] > tp2) tp2 = sup2[0];
+    if (bullOB && bullOB.top > tp3) tp3 = bullOB.top;
+    // Enforce minimum distances
+    tp1 = Math.min(tp1, price - minTp1Dist);
+    tp2 = Math.min(tp2, price - minTp2Dist);
+    tp3 = Math.min(tp3, price - minTp3Dist);
   }
 
   const rr = Math.abs(tp1 - entry) / Math.max(Math.abs(entry - sl), 1e-9);

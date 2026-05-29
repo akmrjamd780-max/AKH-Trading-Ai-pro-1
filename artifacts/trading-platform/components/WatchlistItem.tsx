@@ -12,17 +12,21 @@ interface WatchlistItemProps {
   symbol: MarketSymbol;
   onPress?: () => void;
   onLongPress?: () => void;
+  livePrice?: number;
+  liveChangePct?: number;
 }
 
-export function WatchlistItem({ symbol, onPress, onLongPress }: WatchlistItemProps) {
+export function WatchlistItem({ symbol, onPress, onLongPress, livePrice, liveChangePct }: WatchlistItemProps) {
   const c = useColors();
   const { isRTL } = useLanguage();
   const meta = symbolMeta(symbol);
-  const candles = generateCandles(symbol, "M15", 96);
+  const candles = generateCandles(symbol, "M15", 48);
   const closes = candles.map((cd) => cd.close);
-  const last = closes[closes.length - 1];
-  const open24 = closes[Math.max(0, closes.length - 96)];
-  const changePct = ((last - open24) / open24) * 100;
+
+  const displayPrice = livePrice ?? closes[closes.length - 1];
+  const open24 = closes[0];
+  const fallbackChange = ((closes[closes.length - 1] - open24) / Math.max(open24, 1)) * 100;
+  const changePct = liveChangePct ?? fallbackChange;
   const up = changePct >= 0;
 
   return (
@@ -36,8 +40,6 @@ export function WatchlistItem({ symbol, onPress, onLongPress }: WatchlistItemPro
         paddingHorizontal: 16,
         paddingVertical: 12,
         backgroundColor: c.card,
-        borderBottomWidth: 1,
-        borderBottomColor: c.border,
       }}
     >
       <View style={{ flex: 1 }}>
@@ -45,12 +47,15 @@ export function WatchlistItem({ symbol, onPress, onLongPress }: WatchlistItemPro
         <Text style={{ color: c.mutedForeground, fontSize: 11, marginTop: 2 }}>{meta.display}</Text>
       </View>
       <Sparkline values={closes.slice(-32)} width={64} height={28} positive={up} fill />
-      <View style={{ alignItems: isRTL ? "flex-start" : "flex-end", marginLeft: isRTL ? 0 : 12, marginRight: isRTL ? 12 : 0, minWidth: 80 }}>
+      <View style={{
+        alignItems: isRTL ? "flex-start" : "flex-end",
+        marginLeft: isRTL ? 0 : 12, marginRight: isRTL ? 12 : 0, minWidth: 84,
+      }}>
         <Text style={{ color: c.foreground, fontFamily: "Inter_600SemiBold", fontSize: 14 }}>
-          {formatPrice(symbol, last)}
+          {formatPrice(symbol, displayPrice)}
         </Text>
         <Text style={{ color: up ? c.bullish : c.bearish, fontFamily: "Inter_500Medium", fontSize: 11, marginTop: 2 }}>
-          {formatPercent(changePct)}
+          {changePct >= 0 ? "+" : ""}{formatPercent(changePct)}
         </Text>
       </View>
     </Pressable>
