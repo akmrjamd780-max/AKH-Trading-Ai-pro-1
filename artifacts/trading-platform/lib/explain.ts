@@ -22,6 +22,11 @@ const REASON_TEXT: Record<ReasonKey, { en: string; ar: string }> = {
   volume_spike: { en: "Volume spike detected", ar: "ارتفاع غير اعتيادي في الحجم" },
   rr_acceptable: { en: "Risk/Reward acceptable", ar: "نسبة المخاطرة/العائد مقبولة" },
   rr_low: { en: "Risk/Reward too low", ar: "نسبة المخاطرة/العائد منخفضة" },
+  ob_demand_zone: { en: "Price in Order Block demand zone", ar: "السعر في منطقة بلوك أوامر الطلب" },
+  ob_supply_zone: { en: "Price at Order Block supply zone", ar: "السعر عند منطقة بلوك أوامر العرض" },
+  premium_zone: { en: "Price in premium zone (overbought range)", ar: "السعر في منطقة بريميوم (ذروة الشراء)" },
+  discount_zone: { en: "Price in discount zone (oversold range)", ar: "السعر في منطقة ديسكاونت (ذروة البيع)" },
+  kill_zone_active: { en: "Active session Kill Zone", ar: "منطقة كيل زون نشطة" },
 };
 
 export function reasonText(key: ReasonKey, lang: Language): string {

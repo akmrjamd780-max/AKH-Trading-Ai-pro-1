@@ -53,7 +53,7 @@ export function analyze(symbol: MarketSymbol, tf: Timeframe, mode: TradingMode):
     }
   }
 
-  return { candles, indicators, zones, fvgs, structure, liquidity, patterns };
+  return { candles, indicators, zones, fvgs, structure, liquidity, patterns, orderBlocks: [], premiumDiscount: null, killZones: [] };
 }
 
 function clamp(v: number, lo: number, hi: number): number {

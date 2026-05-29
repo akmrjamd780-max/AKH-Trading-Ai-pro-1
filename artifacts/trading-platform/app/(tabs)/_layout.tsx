@@ -19,12 +19,16 @@ function NativeTabLayout() {
         <Label>{t("tab_markets")}</Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="chart">
-        <Icon sf={{ default: "chart.xyaxis.line" }} />
+        <Icon sf={{ default: "chart.xyaxis.line", selected: "chart.xyaxis.line" }} />
         <Label>{t("tab_chart")}</Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="signals">
         <Icon sf={{ default: "bell.badge", selected: "bell.badge.fill" }} />
         <Label>{t("tab_signals")}</Label>
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="intelligence">
+        <Icon sf={{ default: "brain", selected: "brain.fill" }} />
+        <Label>Intel</Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="chat">
         <Icon sf={{ default: "bubble.left.and.bubble.right", selected: "bubble.left.and.bubble.right.fill" }} />
@@ -58,8 +62,11 @@ function ClassicTabLayout() {
   const isWeb = Platform.OS === "web";
   const { t } = useLanguage();
 
-  const sfIcon = (sf: string, fallback: keyof typeof Feather.glyphMap) => ({ color }: { color: string }) =>
-    isIOS ? <SymbolView name={sf as any} tintColor={color} size={24} /> : <Feather name={fallback} size={22} color={color} />;
+  const sfIcon = (sf: string, fallback: keyof typeof Feather.glyphMap) =>
+    ({ color }: { color: string }) =>
+      isIOS
+        ? <SymbolView name={sf as any} tintColor={color} size={24} />
+        : <Feather name={fallback} size={22} color={color} />;
 
   return (
     <Tabs
@@ -81,11 +88,13 @@ function ClassicTabLayout() {
           ) : isWeb ? (
             <View style={[StyleSheet.absoluteFill, { backgroundColor: c.background }]} />
           ) : null,
+        tabBarLabelStyle: { fontSize: 10 },
       }}
     >
       <Tabs.Screen name="index" options={{ title: t("tab_markets"), tabBarIcon: sfIcon("chart.bar", "bar-chart-2") }} />
       <Tabs.Screen name="chart" options={{ title: t("tab_chart"), tabBarIcon: sfIcon("chart.xyaxis.line", "activity") }} />
       <Tabs.Screen name="signals" options={{ title: t("tab_signals"), tabBarIcon: sfIcon("bell.badge", "bell") }} />
+      <Tabs.Screen name="intelligence" options={{ title: "Intel", tabBarIcon: sfIcon("brain", "cpu") }} />
       <Tabs.Screen name="chat" options={{ title: t("tab_chat"), tabBarIcon: sfIcon("bubble.left.and.bubble.right", "message-circle") }} />
       <Tabs.Screen name="backtest" options={{ title: t("tab_lab"), tabBarIcon: sfIcon("flask", "filter") }} />
       <Tabs.Screen name="portfolio" options={{ title: t("tab_portfolio"), tabBarIcon: sfIcon("briefcase", "briefcase") }} />

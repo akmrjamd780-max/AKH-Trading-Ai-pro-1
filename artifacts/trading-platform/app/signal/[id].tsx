@@ -15,7 +15,8 @@ import { useColors } from "@/contexts/ThemeContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useJournal } from "@/contexts/JournalContext";
 import { useSettings } from "@/contexts/SettingsContext";
-import { generateSignal, analyze } from "@/lib/strategy";
+import { generateSignal } from "@/lib/strategy";
+import { analyzeDeep } from "@/lib/analysisEngine";
 import { explainSignal } from "@/lib/explain";
 import { calculateSize } from "@/lib/risk";
 import { formatPrice, formatMoney } from "@/lib/format";
@@ -50,7 +51,7 @@ export default function SignalDetail() {
     );
   }
 
-  const analysis = useMemo(() => analyze(parsed.symbol, parsed.timeframe, parsed.mode), [parsed]);
+  const analysis = useMemo(() => analyzeDeep({ symbol: parsed.symbol, tf: parsed.timeframe, mode: parsed.mode }), [parsed]);
   const signal = useMemo(
     () => generateSignal(parsed.symbol, parsed.timeframe, parsed.mode, analysis),
     [parsed, analysis],
