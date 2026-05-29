@@ -11,15 +11,16 @@ import { useTradingMode } from "@/contexts/TradingModeContext";
 
 import { analyzeDeep, buildSignalFromDeep, type DeepAnalysis } from "@/lib/analysisEngine";
 import { fetchCandles, fetchQuote } from "@/lib/dataProviders";
-import { ALL_MODES } from "@/lib/modes";
 import { formatPrice } from "@/lib/format";
 import { Dropdown } from "@/components/Dropdown";
-import { SignalBadge } from "@/components/SignalBadge";
 import { Card } from "@/components/Card";
 import type { MarketSymbol, Signal, SignalState, Timeframe, TradingMode } from "@/lib/types";
 
 const SYMBOLS: MarketSymbol[] = ["XAUUSD", "EURUSD", "GBPUSD", "BTCUSD", "NAS100", "US30", "XAGUSD", "USDJPY"];
 const TFS: Timeframe[] = ["M5", "M15", "M30", "H1", "H4", "D1"];
+const MTF_TIMEFRAMES: Timeframe[] = ["M5", "M15", "H1", "H4", "D1"];
+
+// ── Strategy definitions ───────────────────────────────────────────────────────
 
 interface StrategyItem {
   id: string;
@@ -67,6 +68,21 @@ const CATEGORY_LABELS: Record<StrategyItem["category"], string> = {
   breakout: "Breakout", volume: "Volume", reversal: "Reversal",
 };
 
+// ── MTF Heatmap types ─────────────────────────────────────────────────────────
+
+interface MTFCell {
+  tf: Timeframe;
+  direction: "BUY" | "SELL" | "NEUTRAL";
+  confidence: number;
+  trend: "BUY" | "SELL" | "NEUTRAL";
+  momentum: "BUY" | "SELL" | "NEUTRAL";
+  structure: "BUY" | "SELL" | "NEUTRAL";
+  volume: "BUY" | "SELL" | "NEUTRAL";
+  busy: boolean;
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+
 function signalColor(state: SignalState | undefined, bullish: string, bearish: string, muted: string): string {
   if (!state) return muted;
   if (state === "BUY" || state === "PENDING_BUY") return bullish;
@@ -74,20 +90,85 @@ function signalColor(state: SignalState | undefined, bullish: string, bearish: s
   return muted;
 }
 
+function dirColor(dir: "BUY" | "SELL" | "NEUTRAL", bullish: string, bearish: string, muted: string): string {
+  if (dir === "BUY") return bullish;
+  if (dir === "SELL") return bearish;
+  return muted;
+}
+
+function analysisToCellDirection(a: DeepAnalysis): MTFCell["direction"] {
+  const buy = a.readings.filter((r) => r.verdict === "BUY").length;
+  const sell = a.readings.filter((r) => r.verdict === "SELL").length;
+  if (buy > sell * 1.3) return "BUY";
+  if (sell > buy * 1.3) return "SELL";
+  return "NEUTRAL";
+}
+
+function emaTrend(a: DeepAnalysis): "BUY" | "SELL" | "NEUTRAL" {
+  const last = a.candles[a.candles.length - 1];
+  if (!last) return "NEUTRAL";
+  // indicators.ema is an array of {period, values}; use fast (idx 1) and slow (idx 2)
+  const fast = a.indicators.ema[1]?.values ?? [];
+  const slow = a.indicators.ema[2]?.values ?? [];
+  const emaFast = fast[fast.length - 1] ?? 0;
+  const emaSlow = slow[slow.length - 1] ?? 0;
+  if (!emaFast || !emaSlow) return "NEUTRAL";
+  if (last.close > emaFast && emaFast > emaSlow) return "BUY";
+  if (last.close < emaFast && emaFast < emaSlow) return "SELL";
+  return "NEUTRAL";
+}
+
+function rsiMomentum(a: DeepAnalysis): "BUY" | "SELL" | "NEUTRAL" {
+  const rsi = a.indicators.rsi[a.indicators.rsi.length - 1] ?? 50;
+  if (rsi < 40) return "BUY";
+  if (rsi > 60) return "SELL";
+  return "NEUTRAL";
+}
+
+function structureDir(a: DeepAnalysis): "BUY" | "SELL" | "NEUTRAL" {
+  const bos = a.patterns.filter((p) => p.startsWith("bos_"));
+  if (bos.includes("bos_up")) return "BUY";
+  if (bos.includes("bos_down")) return "SELL";
+  return "NEUTRAL";
+}
+
+function volumeDir(a: DeepAnalysis): "BUY" | "SELL" | "NEUTRAL" {
+  const candles = a.candles.slice(-5);
+  if (!candles.length) return "NEUTRAL";
+  const lastClose = candles[candles.length - 1]!;
+  const bullVol = candles.filter((c) => c.close > c.open).reduce((s, c) => s + c.volume, 0);
+  const bearVol = candles.filter((c) => c.close <= c.open).reduce((s, c) => s + c.volume, 0);
+  if (bullVol > bearVol * 1.4) return "BUY";
+  if (bearVol > bullVol * 1.4) return "SELL";
+  return lastClose.close > lastClose.open ? "BUY" : "SELL";
+}
+
 type TabKey = "all" | "smc" | "trend" | "scalp" | "breakout" | "volume" | "reversal";
+
+// ── Screen ────────────────────────────────────────────────────────────────────
 
 export default function IntelligenceScreen() {
   const c = useColors();
-  const { t, isRTL } = useLanguage();
-  const { mode, setMode } = useTradingMode();
+  const { isRTL } = useLanguage();
+  const { mode } = useTradingMode();
   const { width: W } = useWindowDimensions();
 
   const [symbol, setSymbol] = useState<MarketSymbol>("XAUUSD");
   const [tf, setTf] = useState<Timeframe>("H1");
   const [activeTab, setActiveTab] = useState<TabKey>("all");
+  const [showHeatmap, setShowHeatmap] = useState(true);
+
   const [items, setItems] = useState<StrategyItem[]>(() =>
     STRATEGIES.map((s) => ({ ...s, signal: null, analysis: null, busy: false, error: false }))
   );
+  const [mtfCells, setMtfCells] = useState<MTFCell[]>(() =>
+    MTF_TIMEFRAMES.map((t) => ({
+      tf: t, direction: "NEUTRAL", confidence: 0,
+      trend: "NEUTRAL", momentum: "NEUTRAL", structure: "NEUTRAL", volume: "NEUTRAL",
+      busy: true,
+    }))
+  );
+
   const [livePrice, setLivePrice] = useState<number | null>(null);
   const [liveChange, setLiveChange] = useState<number>(0);
   const [livePct, setLivePct] = useState<number>(0);
@@ -108,6 +189,37 @@ export default function IntelligenceScreen() {
     setLivePct(q.changePct ?? 0);
   }, [symbol]);
 
+  // Run MTF analysis across all timeframes
+  const runMTFAnalysis = useCallback(async (sym: MarketSymbol) => {
+    setMtfCells((prev) => prev.map((c) => ({ ...c, busy: true })));
+    await Promise.allSettled(
+      MTF_TIMEFRAMES.map(async (frameTf) => {
+        try {
+          const data = await fetchCandles(sym, frameTf);
+          const deep = analyzeDeep({ symbol: sym, tf: frameTf, mode, candles: data.candles });
+          const sig = buildSignalFromDeep({ symbol: sym, tf: frameTf, mode, deep });
+          const dir = analysisToCellDirection(deep);
+          setMtfCells((prev) => prev.map((cell) =>
+            cell.tf === frameTf ? {
+              tf: frameTf,
+              direction: dir,
+              confidence: sig.confidence,
+              trend: emaTrend(deep),
+              momentum: rsiMomentum(deep),
+              structure: structureDir(deep),
+              volume: volumeDir(deep),
+              busy: false,
+            } : cell
+          ));
+        } catch {
+          setMtfCells((prev) => prev.map((cell) =>
+            cell.tf === frameTf ? { ...cell, busy: false } : cell
+          ));
+        }
+      })
+    );
+  }, [mode]);
+
   const runAllAnalyses = useCallback(async () => {
     const id = ++reqId.current;
     setGlobalBusy(true);
@@ -118,34 +230,26 @@ export default function IntelligenceScreen() {
       const base = analyzeDeep({ symbol, tf, mode, candles: data.candles });
       if (id !== reqId.current) return;
 
-      // Run each strategy — each gets the same analysis but we derive signals with slight variations
       const updated: StrategyItem[] = STRATEGIES.map((s) => {
         try {
-          // Vary mode per strategy category to get diverse signals
           const stratMode: TradingMode = s.category === "scalp" ? "Scalp Fast"
             : s.category === "smc" ? "Institutional"
             : s.category === "trend" ? "Balanced"
             : s.category === "breakout" ? "Day"
             : s.category === "volume" ? "Swing"
             : "Balanced";
-
-          // Use base analysis but build signal with category-specific mode
           const sig = buildSignalFromDeep({ symbol, tf, mode: stratMode, deep: base });
-
-          // Adjust confidence per strategy specifics
-          let confidenceAdj = sig.confidence;
+          let confAdj = sig.confidence;
           if (s.category === "smc") {
-            if (base.orderBlocks.some((ob) => !ob.mitigated)) confidenceAdj += 8;
-            if (base.patterns.includes("bos_up") || base.patterns.includes("bos_down")) confidenceAdj += 5;
+            if (base.orderBlocks.some((ob) => !ob.mitigated)) confAdj += 8;
+            if (base.patterns.includes("bos_up") || base.patterns.includes("bos_down")) confAdj += 5;
           } else if (s.category === "scalp") {
-            confidenceAdj -= 5; // scalp is noisier
+            confAdj -= 5;
           } else if (s.category === "trend") {
             const adxLast = base.indicators.adx[base.indicators.adx.length - 1] ?? 0;
-            if (adxLast > 25) confidenceAdj += 6;
+            if (adxLast > 25) confAdj += 6;
           }
-          const finalSig = { ...sig, confidence: Math.max(0, Math.min(100, confidenceAdj)) };
-
-          return { ...s, signal: finalSig, analysis: base, busy: false, error: false };
+          return { ...s, signal: { ...sig, confidence: Math.max(0, Math.min(100, confAdj)) }, analysis: base, busy: false, error: false };
         } catch {
           return { ...s, signal: null, analysis: null, busy: false, error: true };
         }
@@ -162,6 +266,7 @@ export default function IntelligenceScreen() {
   useEffect(() => {
     setItems((prev) => prev.map((it) => ({ ...it, signal: null, analysis: null })));
     runAllAnalyses();
+    runMTFAnalysis(symbol);
     refreshLivePrice();
   }, [symbol, tf, mode]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -174,7 +279,6 @@ export default function IntelligenceScreen() {
     activeTab === "all" ? items : items.filter((it) => it.category === activeTab),
   [items, activeTab]);
 
-  // Consensus calculation
   const consensus = useMemo(() => {
     const done = items.filter((it) => it.signal && !it.busy);
     if (!done.length) return null;
@@ -182,10 +286,21 @@ export default function IntelligenceScreen() {
     const sell = done.filter((it) => it.signal?.state === "SELL" || it.signal?.state === "PENDING_SELL").length;
     const neutral = done.length - buy - sell;
     const avgConf = Math.round(done.reduce((a, b) => a + (b.signal?.confidence ?? 0), 0) / done.length);
-    const topSignal = buy > sell ? "BUY" : sell > buy ? "SELL" : "NEUTRAL";
+    const topSignal: "BUY" | "SELL" | "NEUTRAL" = buy > sell ? "BUY" : sell > buy ? "SELL" : "NEUTRAL";
     const agreement = Math.round((Math.max(buy, sell) / done.length) * 100);
     return { buy, sell, neutral, total: done.length, avgConf, topSignal, agreement };
   }, [items]);
+
+  // MTF overall alignment
+  const mtfAlignment = useMemo(() => {
+    const done = mtfCells.filter((c) => !c.busy);
+    if (!done.length) return null;
+    const buy = done.filter((c) => c.direction === "BUY").length;
+    const sell = done.filter((c) => c.direction === "SELL").length;
+    const dir: "BUY" | "SELL" | "NEUTRAL" = buy > sell ? "BUY" : sell > buy ? "SELL" : "NEUTRAL";
+    const pct = Math.round((Math.max(buy, sell) / done.length) * 100);
+    return { buy, sell, neutral: done.length - buy - sell, total: done.length, dir, pct };
+  }, [mtfCells]);
 
   const priceColor = liveChange >= 0 ? c.bullish : c.bearish;
 
@@ -199,6 +314,16 @@ export default function IntelligenceScreen() {
     { key: "reversal", label: "Rev" },
   ];
 
+  const HEATMAP_COLS = [
+    { key: "trend" as const, label: "Trend" },
+    { key: "momentum" as const, label: "RSI" },
+    { key: "structure" as const, label: "Structure" },
+    { key: "volume" as const, label: "Volume" },
+    { key: "direction" as const, label: "Overall" },
+  ];
+
+  const cellW = Math.floor((W - 56) / (HEATMAP_COLS.length + 1));
+
   return (
     <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: c.background }}>
       {/* Header */}
@@ -208,9 +333,7 @@ export default function IntelligenceScreen() {
         alignItems: "center", gap: 8,
         borderBottomWidth: 1, borderBottomColor: c.border,
       }}>
-        <Text style={{ color: c.foreground, fontFamily: "Inter_700Bold", fontSize: 15 }}>
-          Intelligence
-        </Text>
+        <Text style={{ color: c.foreground, fontFamily: "Inter_700Bold", fontSize: 15 }}>Intelligence</Text>
         <View style={{ flex: 1 }} />
         <Dropdown<MarketSymbol>
           value={symbol} onChange={setSymbol} width={100}
@@ -221,7 +344,7 @@ export default function IntelligenceScreen() {
           options={TFS.map((s) => ({ value: s, label: s }))}
         />
         <Pressable
-          onPress={runAllAnalyses}
+          onPress={() => { runAllAnalyses(); runMTFAnalysis(symbol); }}
           disabled={globalBusy}
           style={{
             paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8,
@@ -229,9 +352,7 @@ export default function IntelligenceScreen() {
             flexDirection: "row", alignItems: "center", gap: 4,
           }}
         >
-          {globalBusy
-            ? <ActivityIndicator size="small" color={c.primaryForeground} />
-            : <Feather name="refresh-cw" size={12} color={c.primaryForeground} />}
+          {globalBusy ? <ActivityIndicator size="small" color={c.primaryForeground} /> : <Feather name="refresh-cw" size={12} color={c.primaryForeground} />}
         </Pressable>
       </View>
 
@@ -247,106 +368,187 @@ export default function IntelligenceScreen() {
         <Text style={{ color: priceColor, fontSize: 12, fontWeight: "700" }}>
           {liveChange >= 0 ? "+" : ""}{liveChange.toFixed(decimals > 3 ? 4 : 2)} ({livePct >= 0 ? "+" : ""}{livePct.toFixed(2)}%)
         </Text>
-        <Text style={{ color: c.mutedForeground, fontSize: 11 }}>
-          {symbol} · {tf} · {mode}
-        </Text>
+        <Text style={{ color: c.mutedForeground, fontSize: 11 }}>{symbol} · {tf} · InstaForex</Text>
       </View>
 
-      {/* Consensus bar */}
-      {consensus && (
-        <View style={{
-          marginHorizontal: 12, marginTop: 10,
-          borderRadius: 12, overflow: "hidden",
-          borderWidth: 1, borderColor: c.border,
-        }}>
-          <View style={{ flexDirection: "row" }}>
-            {/* Buy bar */}
-            <View style={{
-              flex: consensus.buy,
-              backgroundColor: c.bullish,
-              paddingVertical: 8, alignItems: "center",
-              opacity: consensus.topSignal === "BUY" ? 1 : 0.6,
-            }}>
-              <Text style={{ color: "#fff", fontWeight: "800", fontSize: 12 }}>BUY {consensus.buy}</Text>
-            </View>
-            {/* Neutral bar */}
-            {consensus.neutral > 0 && (
-              <View style={{ flex: consensus.neutral, backgroundColor: c.muted, paddingVertical: 8, alignItems: "center" }}>
-                <Text style={{ color: c.mutedForeground, fontWeight: "600", fontSize: 11 }}>{consensus.neutral}</Text>
+      <ScrollView contentContainerStyle={{ paddingBottom: 120 }} showsVerticalScrollIndicator={false}>
+
+        {/* Consensus bar */}
+        {consensus && (
+          <View style={{ marginHorizontal: 12, marginTop: 10, borderRadius: 12, overflow: "hidden", borderWidth: 1, borderColor: c.border }}>
+            <View style={{ flexDirection: "row" }}>
+              <View style={{ flex: Math.max(1, consensus.buy), backgroundColor: c.bullish, paddingVertical: 8, alignItems: "center", opacity: consensus.topSignal === "BUY" ? 1 : 0.6 }}>
+                <Text style={{ color: "#fff", fontWeight: "800", fontSize: 12 }}>BUY {consensus.buy}</Text>
               </View>
-            )}
-            {/* Sell bar */}
-            <View style={{
-              flex: consensus.sell,
-              backgroundColor: c.bearish,
-              paddingVertical: 8, alignItems: "center",
-              opacity: consensus.topSignal === "SELL" ? 1 : 0.6,
-            }}>
-              <Text style={{ color: "#fff", fontWeight: "800", fontSize: 12 }}>SELL {consensus.sell}</Text>
+              {consensus.neutral > 0 && (
+                <View style={{ flex: Math.max(1, consensus.neutral), backgroundColor: c.muted, paddingVertical: 8, alignItems: "center" }}>
+                  <Text style={{ color: c.mutedForeground, fontWeight: "600", fontSize: 11 }}>{consensus.neutral}</Text>
+                </View>
+              )}
+              <View style={{ flex: Math.max(1, consensus.sell), backgroundColor: c.bearish, paddingVertical: 8, alignItems: "center", opacity: consensus.topSignal === "SELL" ? 1 : 0.6 }}>
+                <Text style={{ color: "#fff", fontWeight: "800", fontSize: 12 }}>SELL {consensus.sell}</Text>
+              </View>
             </View>
-          </View>
-          <View style={{ padding: 8, flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: c.card }}>
-            <View>
-              <Text style={{ color: c.mutedForeground, fontSize: 9 }}>CONSENSUS</Text>
-              <Text style={{ color: consensus.topSignal === "BUY" ? c.bullish : consensus.topSignal === "SELL" ? c.bearish : c.mutedForeground, fontWeight: "800", fontSize: 14 }}>
-                {consensus.agreement}% {consensus.topSignal}
-              </Text>
-            </View>
-            <View style={{ alignItems: "center" }}>
-              <Text style={{ color: c.mutedForeground, fontSize: 9 }}>AVG CONF</Text>
-              <Text style={{ color: c.foreground, fontWeight: "800", fontSize: 14 }}>{consensus.avgConf}%</Text>
-            </View>
-            <View style={{ alignItems: "center" }}>
-              <Text style={{ color: c.mutedForeground, fontSize: 9 }}>STRATEGIES</Text>
-              <Text style={{ color: c.foreground, fontWeight: "800", fontSize: 14 }}>{consensus.total}</Text>
-            </View>
-            <View style={{ alignItems: "flex-end" }}>
-              <View style={{
-                paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8,
-                backgroundColor: consensus.topSignal === "BUY" ? c.bullish + "22" : consensus.topSignal === "SELL" ? c.bearish + "22" : c.muted,
-                borderWidth: 1, borderColor: consensus.topSignal === "BUY" ? c.bullish : consensus.topSignal === "SELL" ? c.bearish : c.border,
-              }}>
-                <Text style={{ color: consensus.topSignal === "BUY" ? c.bullish : consensus.topSignal === "SELL" ? c.bearish : c.mutedForeground, fontWeight: "800", fontSize: 11 }}>
-                  {consensus.agreement >= 70 ? "STRONG " : consensus.agreement >= 55 ? "" : "WEAK "}{consensus.topSignal}
+            <View style={{ padding: 8, flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: c.card }}>
+              <View>
+                <Text style={{ color: c.mutedForeground, fontSize: 9 }}>CONSENSUS</Text>
+                <Text style={{ color: consensus.topSignal === "BUY" ? c.bullish : consensus.topSignal === "SELL" ? c.bearish : c.mutedForeground, fontWeight: "800", fontSize: 14 }}>
+                  {consensus.agreement}% {consensus.topSignal}
                 </Text>
               </View>
+              <View style={{ alignItems: "center" }}>
+                <Text style={{ color: c.mutedForeground, fontSize: 9 }}>AVG CONF</Text>
+                <Text style={{ color: c.foreground, fontWeight: "800", fontSize: 14 }}>{consensus.avgConf}%</Text>
+              </View>
+              <View style={{ alignItems: "center" }}>
+                <Text style={{ color: c.mutedForeground, fontSize: 9 }}>STRATEGIES</Text>
+                <Text style={{ color: c.foreground, fontWeight: "800", fontSize: 14 }}>{consensus.total}</Text>
+              </View>
+              <View style={{ alignItems: "flex-end" }}>
+                <View style={{
+                  paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8,
+                  backgroundColor: consensus.topSignal === "BUY" ? c.bullish + "22" : consensus.topSignal === "SELL" ? c.bearish + "22" : c.muted,
+                  borderWidth: 1, borderColor: consensus.topSignal === "BUY" ? c.bullish : consensus.topSignal === "SELL" ? c.bearish : c.border,
+                }}>
+                  <Text style={{ color: consensus.topSignal === "BUY" ? c.bullish : consensus.topSignal === "SELL" ? c.bearish : c.mutedForeground, fontWeight: "800", fontSize: 11 }}>
+                    {consensus.agreement >= 70 ? "STRONG " : consensus.agreement >= 55 ? "" : "WEAK "}{consensus.topSignal}
+                  </Text>
+                </View>
+              </View>
             </View>
           </View>
-        </View>
-      )}
+        )}
 
-      {/* Tab bar */}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ maxHeight: 40 }}
-        contentContainerStyle={{ paddingHorizontal: 12, paddingVertical: 4, gap: 6, flexDirection: "row" }}>
-        {TABS.map((tab) => (
+        {/* ── MTF Confluence Heatmap ───────────────────────────────────────── */}
+        <View style={{ marginHorizontal: 12, marginTop: 12 }}>
           <Pressable
-            key={tab.key}
-            onPress={() => setActiveTab(tab.key)}
-            style={{
-              paddingHorizontal: 12, paddingVertical: 5, borderRadius: 20,
-              backgroundColor: activeTab === tab.key ? c.primary : c.card,
-              borderWidth: 1, borderColor: activeTab === tab.key ? c.primary : c.border,
-            }}
+            onPress={() => setShowHeatmap((p) => !p)}
+            style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}
           >
-            <Text style={{ color: activeTab === tab.key ? c.primaryForeground : c.mutedForeground, fontSize: 11, fontWeight: "700" }}>
-              {tab.label}
-            </Text>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+              <Text style={{ color: c.foreground, fontFamily: "Inter_700Bold", fontSize: 13 }}>
+                Multi-Timeframe Confluence
+              </Text>
+              {mtfAlignment && (
+                <View style={{
+                  paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6,
+                  backgroundColor: mtfAlignment.dir === "BUY" ? c.bullish + "22" : mtfAlignment.dir === "SELL" ? c.bearish + "22" : c.muted,
+                  borderWidth: 1, borderColor: mtfAlignment.dir === "BUY" ? c.bullish : mtfAlignment.dir === "SELL" ? c.bearish : c.border,
+                }}>
+                  <Text style={{ color: mtfAlignment.dir === "BUY" ? c.bullish : mtfAlignment.dir === "SELL" ? c.bearish : c.mutedForeground, fontSize: 9, fontWeight: "800" }}>
+                    {mtfAlignment.pct}% {mtfAlignment.dir}
+                  </Text>
+                </View>
+              )}
+            </View>
+            <Feather name={showHeatmap ? "chevron-up" : "chevron-down"} size={14} color={c.mutedForeground} />
           </Pressable>
-        ))}
-      </ScrollView>
 
-      {/* Strategy cards */}
-      <ScrollView
-        contentContainerStyle={{ paddingHorizontal: 12, paddingTop: 8, paddingBottom: 120, gap: 8 }}
-        showsVerticalScrollIndicator={false}
-      >
-        {visibleItems.map((item) => (
-          <StrategyCard key={item.id} item={item} c={c} decimals={decimals} livePrice={livePrice} />
-        ))}
+          {showHeatmap && (
+            <Card padding={0}>
+              {/* Column headers */}
+              <View style={{ flexDirection: "row", borderBottomWidth: 1, borderBottomColor: c.border, backgroundColor: c.muted }}>
+                <View style={{ width: 40, padding: 6, justifyContent: "center" }}>
+                  <Text style={{ color: c.mutedForeground, fontSize: 8, fontWeight: "700" }}>TF</Text>
+                </View>
+                {HEATMAP_COLS.map((col) => (
+                  <View key={col.key} style={{ flex: 1, padding: 6, alignItems: "center" }}>
+                    <Text style={{ color: c.mutedForeground, fontSize: 8, fontWeight: "700" }}>{col.label}</Text>
+                  </View>
+                ))}
+              </View>
+
+              {/* Rows */}
+              {mtfCells.map((cell, idx) => (
+                <View key={cell.tf} style={{
+                  flexDirection: "row",
+                  borderBottomWidth: idx === mtfCells.length - 1 ? 0 : 1,
+                  borderBottomColor: c.border,
+                }}>
+                  {/* TF label */}
+                  <View style={{ width: 40, padding: 8, justifyContent: "center", backgroundColor: c.card }}>
+                    <Text style={{ color: c.foreground, fontSize: 10, fontWeight: "700" }}>{cell.tf}</Text>
+                  </View>
+
+                  {/* Data cells */}
+                  {HEATMAP_COLS.map((col) => {
+                    const dir = col.key === "direction" ? cell.direction : cell[col.key];
+                    const bg = dir === "BUY" ? c.bullish + "28"
+                      : dir === "SELL" ? c.bearish + "28"
+                      : c.muted + "80";
+                    const tc = dir === "BUY" ? c.bullish
+                      : dir === "SELL" ? c.bearish
+                      : c.mutedForeground;
+                    return (
+                      <View key={col.key} style={{ flex: 1, padding: 6, alignItems: "center", justifyContent: "center", backgroundColor: bg }}>
+                        {cell.busy ? (
+                          <ActivityIndicator size="small" color={c.mutedForeground} />
+                        ) : (
+                          <>
+                            <Text style={{ color: tc, fontSize: 9, fontWeight: "800" }}>
+                              {dir === "BUY" ? "BUY" : dir === "SELL" ? "SELL" : "—"}
+                            </Text>
+                            {col.key === "direction" && (
+                              <Text style={{ color: tc, fontSize: 7 }}>{cell.confidence}%</Text>
+                            )}
+                          </>
+                        )}
+                      </View>
+                    );
+                  })}
+                </View>
+              ))}
+
+              {/* MTF legend */}
+              <View style={{ flexDirection: "row", padding: 8, gap: 12, backgroundColor: c.muted }}>
+                {[
+                  { color: c.bullish, label: "Bullish" },
+                  { color: c.bearish, label: "Bearish" },
+                  { color: c.mutedForeground, label: "Neutral" },
+                ].map((item) => (
+                  <View key={item.label} style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+                    <View style={{ width: 8, height: 8, borderRadius: 2, backgroundColor: item.color + "66" }} />
+                    <Text style={{ color: c.mutedForeground, fontSize: 8 }}>{item.label}</Text>
+                  </View>
+                ))}
+              </View>
+            </Card>
+          )}
+        </View>
+
+        {/* Strategy category tabs */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false}
+          style={{ maxHeight: 40, marginTop: 12 }}
+          contentContainerStyle={{ paddingHorizontal: 12, paddingVertical: 4, gap: 6, flexDirection: "row" }}>
+          {TABS.map((tab) => (
+            <Pressable
+              key={tab.key}
+              onPress={() => setActiveTab(tab.key)}
+              style={{
+                paddingHorizontal: 12, paddingVertical: 5, borderRadius: 20,
+                backgroundColor: activeTab === tab.key ? c.primary : c.card,
+                borderWidth: 1, borderColor: activeTab === tab.key ? c.primary : c.border,
+              }}
+            >
+              <Text style={{ color: activeTab === tab.key ? c.primaryForeground : c.mutedForeground, fontSize: 11, fontWeight: "700" }}>
+                {tab.label}
+              </Text>
+            </Pressable>
+          ))}
+        </ScrollView>
+
+        {/* Strategy cards */}
+        <View style={{ paddingHorizontal: 12, paddingTop: 8, gap: 8 }}>
+          {visibleItems.map((item) => (
+            <StrategyCard key={item.id} item={item} c={c} decimals={decimals} livePrice={livePrice} />
+          ))}
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
 }
+
+// ── Strategy Card ─────────────────────────────────────────────────────────────
 
 function StrategyCard({
   item, c, decimals, livePrice,
@@ -359,21 +561,17 @@ function StrategyCard({
   const catColor = CATEGORY_COLORS[item.category] ?? c.primary;
   const sig = item.signal;
   const sigColor = sig ? signalColor(sig.state, c.bullish, c.bearish, c.mutedForeground) : c.mutedForeground;
-  const price = livePrice ?? sig?.entry ?? 0;
 
   const buyVotes = item.analysis?.readings.filter((r) => r.verdict === "BUY").length ?? 0;
   const sellVotes = item.analysis?.readings.filter((r) => r.verdict === "SELL").length ?? 0;
-  const totalVotes = item.analysis?.readings.length ?? 1;
+  const totalVotes = Math.max(1, item.analysis?.readings.length ?? 1);
 
   return (
     <Card padding={12}>
       <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 10 }}>
-        {/* Category tag */}
         <View style={{ paddingHorizontal: 6, paddingVertical: 3, borderRadius: 6, backgroundColor: catColor + "22", borderWidth: 1, borderColor: catColor }}>
           <Text style={{ color: catColor, fontSize: 9, fontWeight: "800" }}>{CATEGORY_LABELS[item.category]}</Text>
         </View>
-
-        {/* Name + signal */}
         <View style={{ flex: 1 }}>
           <Text style={{ color: c.foreground, fontWeight: "700", fontSize: 12 }}>{item.name}</Text>
           {sig && (
@@ -382,8 +580,6 @@ function StrategyCard({
             </Text>
           )}
         </View>
-
-        {/* Signal state */}
         <View style={{ alignItems: "flex-end" }}>
           {item.busy ? (
             <ActivityIndicator size="small" color={c.primary} />
@@ -400,10 +596,8 @@ function StrategyCard({
         </View>
       </View>
 
-      {/* Mini indicator bar */}
       {item.analysis && sig && (
         <View style={{ marginTop: 8 }}>
-          {/* Vote bar */}
           <View style={{ flexDirection: "row", height: 4, borderRadius: 2, overflow: "hidden", gap: 1 }}>
             <View style={{ flex: buyVotes, backgroundColor: c.bullish, opacity: 0.8 }} />
             <View style={{ flex: totalVotes - buyVotes - sellVotes, backgroundColor: c.muted, opacity: 0.8 }} />
@@ -414,8 +608,6 @@ function StrategyCard({
             <Text style={{ color: c.mutedForeground, fontSize: 8 }}>{totalVotes - buyVotes - sellVotes} neutral</Text>
             <Text style={{ color: c.bearish, fontSize: 8 }}>{sellVotes} bear</Text>
           </View>
-
-          {/* TP targets */}
           <View style={{ flexDirection: "row", gap: 6, marginTop: 6, flexWrap: "wrap" }}>
             {[
               { label: "TP1", price: sig.tp1, color: c.bullish },
@@ -429,8 +621,6 @@ function StrategyCard({
               </View>
             ))}
           </View>
-
-          {/* Reasons */}
           {sig.reasons.length > 0 && (
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 4, marginTop: 6 }}>
               {sig.reasons.slice(0, 3).map((r, i) => (

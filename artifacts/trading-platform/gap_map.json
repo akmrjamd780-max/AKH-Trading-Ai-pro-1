@@ -1,0 +1,101 @@
+{
+  "generated": "2026-05-29",
+  "gaps": [
+    {
+      "id": "G001",
+      "title": "InstaForex NOT Priority 1 for all symbols",
+      "severity": "critical",
+      "current": "Binance runs first; InstaForex is priority 2 for non-crypto only",
+      "required": "InstaForex must be priority 1 for ALL symbols except crypto; crypto fallback to Binance",
+      "affected": ["api-server/routes/marketdata.ts"]
+    },
+    {
+      "id": "G002",
+      "title": "No WebSocket — SSE only (broken on React Native)",
+      "severity": "critical",
+      "current": "SSE via EventSource — only works in web/browser; native falls back to polling",
+      "required": "WebSocket server on api-server; native WebSocket client in dataProviders.ts",
+      "affected": ["api-server/routes/marketdata.ts", "lib/dataProviders.ts", "api-server/src/index.ts"]
+    },
+    {
+      "id": "G003",
+      "title": "Portfolio live P&L uses mock data",
+      "severity": "critical",
+      "current": "generateCandles() used for current price in open positions",
+      "required": "fetchQuote() to get real-time prices for open positions",
+      "affected": ["app/(tabs)/portfolio.tsx"]
+    },
+    {
+      "id": "G004",
+      "title": "Chat AI model name unvalidated",
+      "severity": "high",
+      "current": "claude-sonnet-4-6 hardcoded",
+      "required": "Validated model string; multi-provider support (Claude/GPT/Gemini)",
+      "affected": ["api-server/routes/chat.ts"]
+    },
+    {
+      "id": "G005",
+      "title": "No multi-timeframe confluence heatmap",
+      "severity": "high",
+      "current": "Intelligence tab shows single TF per symbol",
+      "required": "MTF grid: rows=TF, cols=indicators, color-coded BUY/SELL/NEUTRAL cells",
+      "affected": ["app/(tabs)/intelligence.tsx"]
+    },
+    {
+      "id": "G006",
+      "title": "No InstaForex Calendar API integration",
+      "severity": "high",
+      "current": "No economic calendar data",
+      "required": "GET /api/calendar endpoint pulling from InstaForex Calendar API",
+      "affected": ["api-server/routes/calendar.ts"]
+    },
+    {
+      "id": "G007",
+      "title": "No SOAP wrapper for Client Cabinet API",
+      "severity": "high",
+      "current": "SOAP API not integrated",
+      "required": "SOAP→REST wrapper in backend; auth token management; XML→JSON normalization",
+      "affected": ["api-server/src/services/instaforex-soap.ts"]
+    },
+    {
+      "id": "G008",
+      "title": "No AI provider settings (multi-provider)",
+      "severity": "medium",
+      "current": "Hardcoded Anthropic Claude",
+      "required": "Settings page with GPT/Claude/Gemini toggle; API key management",
+      "affected": ["app/(tabs)/settings.tsx", "api-server/routes/chat.ts"]
+    },
+    {
+      "id": "G009",
+      "title": "No WebSocket reconnect logic",
+      "severity": "medium",
+      "current": "SSE drops silently; no reconnect",
+      "required": "Exponential backoff reconnect; health status visible to user",
+      "affected": ["lib/dataProviders.ts"]
+    },
+    {
+      "id": "G010",
+      "title": "No drawing tools on chart",
+      "severity": "medium",
+      "current": "Passive chart — read-only",
+      "required": "Trendlines, horizontal lines, rectangles, Fibonacci tools",
+      "affected": ["components/CandleChart.tsx"]
+    },
+    {
+      "id": "G011",
+      "title": "No Docker/deployment config",
+      "severity": "low",
+      "current": "No Dockerfile, no docker-compose",
+      "required": "Dockerfile for api-server; docker-compose for full stack",
+      "affected": ["artifacts/api-server/Dockerfile", "docker-compose.yml"]
+    },
+    {
+      "id": "G012",
+      "title": "No unit or integration tests",
+      "severity": "low",
+      "current": "No test files",
+      "required": "Unit tests for analysis engine, strategy engine, risk engine",
+      "affected": ["artifacts/trading-platform/lib/*.test.ts"]
+    }
+  ]
+}
