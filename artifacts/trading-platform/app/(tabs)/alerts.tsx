@@ -10,6 +10,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { useAlerts } from "@/contexts/AlertsContext";
 import { formatPrice, formatRelative } from "@/lib/format";
 import { lastClose } from "@/lib/mockData";
+import { useLivePrices } from "@/contexts/LivePriceContext";
 import type { AlertType, MarketSymbol } from "@/lib/types";
 import type { TranslationKey } from "@/lib/i18n";
 
@@ -147,8 +148,10 @@ function NewAlertModal({
   const [type, setType] = useState<AlertType>("price_above");
   const [thr, setThr] = useState("");
   const [pickerOpen, setPickerOpen] = useState(false);
+  const { getQuote } = useLivePrices();
 
   const needsThreshold = type === "price_above" || type === "price_below";
+  const liveNow = getQuote(sym)?.price ?? lastClose(sym);
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
@@ -198,7 +201,7 @@ function NewAlertModal({
               >
                 <Text style={{ color: c.foreground, fontFamily: "Inter_700Bold", fontSize: 14 }}>{sym}</Text>
                 <Text style={{ color: c.mutedForeground, fontSize: 11 }}>
-                  Now: {formatPrice(sym, lastClose(sym))}
+                  Now: {formatPrice(sym, liveNow)}
                 </Text>
               </Pressable>
             </View>
@@ -239,7 +242,7 @@ function NewAlertModal({
                   value={thr}
                   onChangeText={setThr}
                   keyboardType="decimal-pad"
-                  placeholder={String(lastClose(sym))}
+                  placeholder={String(liveNow.toFixed(4))}
                   placeholderTextColor={c.mutedForeground}
                   style={{
                     backgroundColor: c.muted,
@@ -259,7 +262,7 @@ function NewAlertModal({
                 onAdd({
                   symbol: sym,
                   type,
-                  threshold: needsThreshold ? Number(thr) || lastClose(sym) : undefined,
+                  threshold: needsThreshold ? Number(thr) || liveNow : undefined,
                 });
                 setThr("");
                 onClose();

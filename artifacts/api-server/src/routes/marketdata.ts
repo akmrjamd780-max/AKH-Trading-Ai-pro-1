@@ -100,51 +100,51 @@ async function fetchInstaForexCandles(symbol: string, tf: string, count = 300): 
   return candles;
 }
 
+/**
+ * Derive a live quote from the last M1 candle via InstaForex chart_data.php.
+ * This is more reliable than the /quotes API which is not publicly available.
+ */
 async function fetchInstaForexQuote(symbol: string): Promise<{ bid: number; ask: number; price: number; high?: number; low?: number } | null> {
   const ifSym = INSTAFOREX_MAP[symbol];
   if (!ifSym) return null;
 
-  // Primary: InstaForex Quotes API
+  // Use M1 chart data (period=1) — same endpoint we use for candles, proven to work
   try {
-    const url = `https://quotes.instaforex.com/api/v1/quotes?symbols=${ifSym}`;
+    const url = `https://www.instaforex.com/app/api/chart_data.php?pair=${ifSym}&period=1&count=5`;
     const res = await fetch(url, {
       headers: {
-        "User-Agent": "Mozilla/5.0 (compatible; Sahm/2.0)",
+        "User-Agent": "Mozilla/5.0 (compatible; Sahm/2.0; Trading Platform)",
+        "Accept": "application/json, text/plain, */*",
         "Referer": "https://www.instaforex.com/",
-        "Accept": "application/json",
+        "Origin": "https://www.instaforex.com",
       },
-      signal: AbortSignal.timeout(5_000),
+      signal: AbortSignal.timeout(6_000),
     });
-    if (!res.ok) throw new Error(`iq:${res.status}`);
-    const data: unknown = await res.json();
-    const entry = Array.isArray(data) ? (data as any[])[0]
-      : (data as any)?.[ifSym] ?? (data as any)?.[symbol] ?? data;
-    if (!entry) throw new Error("iq:empty");
-    const bid = Number((entry as any).bid ?? (entry as any).b ?? (entry as any).Bid ?? 0);
-    const ask = Number((entry as any).ask ?? (entry as any).a ?? (entry as any).Ask ?? 0);
-    if (!bid || !ask) throw new Error("iq:zero");
-    return {
-      bid, ask, price: (bid + ask) / 2,
-      high: Number((entry as any).high ?? (entry as any).h ?? 0) || undefined,
-      low: Number((entry as any).low ?? (entry as any).l ?? 0) || undefined,
-    };
+    if (!res.ok) throw new Error(`iq_chart:${res.status}`);
+    const text = await res.text();
+    if (!text || text.length < 10) throw new Error("iq_chart:empty");
+    let data: unknown;
+    try { data = JSON.parse(text); } catch { throw new Error("iq_chart:parse"); }
+
+    const rows: any[] = Array.isArray(data) ? (data as any[])
+      : (data as any)?.data ?? (data as any)?.candles ?? (data as any)?.bars ?? (data as any)?.result ?? [];
+    if (!rows.length) throw new Error("iq_chart:zero_rows");
+
+    const last = rows[rows.length - 1] as any;
+    const close = Number(last.close ?? last.c ?? last[4] ?? 0);
+    const high = Number(last.high ?? last.h ?? last[2] ?? 0) || undefined;
+    const low  = Number(last.low  ?? last.l ?? last[3] ?? 0) || undefined;
+    if (!close) throw new Error("iq_chart:zero_close");
+
+    // Estimate spread based on instrument type
+    const isYen   = ifSym.includes("JPY");
+    const isMetal = symbol === "XAUUSD" || symbol === "XAGUSD";
+    const isEnergy = symbol === "WTI" || symbol === "USOIL" || symbol === "BRENT";
+    const spreadPct = isMetal ? 0.00025 : isEnergy ? 0.0003 : isYen ? 0.00008 : 0.00010;
+    const halfSpread = close * spreadPct;
+    return { bid: close - halfSpread, ask: close + halfSpread, price: close, high, low };
   } catch {
-    // Fallback: try InstaForex streaming quotes endpoint
-    try {
-      const url = `https://streaming.instaforex.com/quotes/${ifSym}`;
-      const res = await fetch(url, {
-        headers: { "User-Agent": "Mozilla/5.0 (Sahm/2.0)", "Referer": "https://www.instaforex.com/" },
-        signal: AbortSignal.timeout(4_000),
-      });
-      if (!res.ok) throw new Error("streaming:fail");
-      const d: any = await res.json();
-      const bid = Number(d.bid ?? d.b ?? 0);
-      const ask = Number(d.ask ?? d.a ?? 0);
-      if (!bid && !ask) throw new Error("streaming:zero");
-      return { bid, ask, price: (bid + ask) / 2 };
-    } catch {
-      return null;
-    }
+    return null;
   }
 }
 

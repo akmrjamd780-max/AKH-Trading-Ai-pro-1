@@ -12,7 +12,8 @@ import { SymbolPicker } from "@/components/SymbolPicker";
 import { useColors } from "@/contexts/ThemeContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useTradingMode } from "@/contexts/TradingModeContext";
-import { runBacktest } from "@/lib/backtest";
+import { runBacktest, runBacktestOnCandles } from "@/lib/backtest";
+import { fetchCandles } from "@/lib/dataProviders";
 import { formatMoney, formatNumber, formatPercent, formatTime } from "@/lib/format";
 import type { BacktestResult, MarketSymbol, Timeframe } from "@/lib/types";
 
@@ -25,17 +26,24 @@ export default function BacktestScreen() {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [result, setResult] = useState<BacktestResult | null>(null);
   const [running, setRunning] = useState(false);
+  const [dataSource, setDataSource] = useState<string>("mock");
 
   const W = Dimensions.get("window").width;
   const equityW = W - 32;
   const equityH = 160;
 
-  const run = () => {
+  const run = async () => {
     setRunning(true);
-    setTimeout(() => {
+    try {
+      const data = await fetchCandles(symbol, tf);
+      setDataSource(data.source);
+      setResult(runBacktestOnCandles(symbol, tf, mode, data.candles));
+    } catch {
+      setDataSource("mock");
       setResult(runBacktest(symbol, tf, mode, 600));
+    } finally {
       setRunning(false);
-    }, 200);
+    }
   };
 
   return (
@@ -98,6 +106,9 @@ export default function BacktestScreen() {
               <View style={{ paddingHorizontal: 16 }}>
                 <Card padding={12}>
                   <MetricGrid result={result} c={c} t={t} />
+                  <Text style={{ color: c.mutedForeground, fontSize: 10, marginTop: 8 }}>
+                    Data: {dataSource.toUpperCase()} · {result.metrics.totalTrades} {t("lab_trades")}
+                  </Text>
                 </Card>
               </View>
             </Section>

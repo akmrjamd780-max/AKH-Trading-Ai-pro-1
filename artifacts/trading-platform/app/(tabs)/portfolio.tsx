@@ -12,7 +12,7 @@ import { useJournal } from "@/contexts/JournalContext";
 import { useSettings } from "@/contexts/SettingsContext";
 import { calculateSize } from "@/lib/risk";
 import { formatMoney, formatPrice, formatPercent, formatRelative } from "@/lib/format";
-import { fetchQuote, subscribeLivePrice, type QuotePayload } from "@/lib/dataProviders";
+import { useLivePrices } from "@/contexts/LivePriceContext";
 import { symbolMeta } from "@/lib/symbols";
 import type { MarketSymbol } from "@/lib/types";
 
@@ -25,39 +25,14 @@ export default function PortfolioScreen() {
   const open = paperTrades.filter((p) => p.status === "OPEN");
   const closed = paperTrades.filter((p) => p.status === "CLOSED");
 
-  // Live prices keyed by symbol — real data from InstaForex/Binance via API
-  const [livePrices, setLivePrices] = useState<Record<string, number>>({});
-  const [liveSources, setLiveSources] = useState<Record<string, string>>({});
-
-  // Get unique symbols in open positions
-  const openSymbols = useMemo(
-    () => Array.from(new Set(open.map((p) => p.symbol))) as MarketSymbol[],
-    [open],
+  // Live prices from unified global context — shared with all screens
+  const { quotes } = useLivePrices();
+  const livePrices: Record<string, number> = Object.fromEntries(
+    [...quotes.entries()].map(([sym, q]) => [sym, q.price])
   );
-
-  // Fetch quotes immediately when open positions change
-  useEffect(() => {
-    for (const sym of openSymbols) {
-      fetchQuote(sym).then((q) => {
-        if (q?.price) {
-          setLivePrices((prev) => ({ ...prev, [sym]: q.price }));
-          setLiveSources((prev) => ({ ...prev, [sym]: q.source }));
-        }
-      });
-    }
-  }, [openSymbols]);
-
-  // Subscribe to live price updates for open positions
-  useEffect(() => {
-    if (!openSymbols.length) return;
-    const unsubs = openSymbols.map((sym) =>
-      subscribeLivePrice(sym, (q: QuotePayload) => {
-        setLivePrices((prev) => ({ ...prev, [sym]: q.price }));
-        setLiveSources((prev) => ({ ...prev, [sym]: q.source }));
-      }),
-    );
-    return () => unsubs.forEach((fn) => fn());
-  }, [openSymbols]);
+  const liveSources: Record<string, string> = Object.fromEntries(
+    [...quotes.entries()].map(([sym, q]) => [sym, q.source])
+  );
 
   const closedPnL = closed.reduce((s, p) => s + (p.pnl ?? 0), 0);
 

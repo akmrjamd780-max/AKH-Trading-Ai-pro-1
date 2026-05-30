@@ -13,7 +13,8 @@ import { ModeSwitcher } from "@/components/ModeSwitcher";
 import { useColors } from "@/contexts/ThemeContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useTradingMode } from "@/contexts/TradingModeContext";
-import { fetchCandles, fetchQuotes, type QuotePayload } from "@/lib/dataProviders";
+import { fetchCandles } from "@/lib/dataProviders";
+import { useLivePrices } from "@/contexts/LivePriceContext";
 import { analyzeDeep, buildSignalFromDeep } from "@/lib/analysisEngine";
 import { ALL_SYMBOLS } from "@/lib/symbols";
 import { formatPrice, formatPercent } from "@/lib/format";
@@ -41,7 +42,7 @@ export default function SignalsScreen() {
   const [minConf, setMinConf] = useState(0);
 
   const [signals, setSignals] = useState<Signal[]>([]);
-  const [quotes, setQuotes] = useState<Map<string, QuotePayload>>(new Map());
+  const { quotes } = useLivePrices();
   const [loading, setLoading] = useState(true);
   const [lastRefresh, setLastRefresh] = useState<number | null>(null);
   const loadingRef = useRef(false);
@@ -89,23 +90,16 @@ export default function SignalsScreen() {
     }
   }, [tf, mode]);
 
-  const loadQuotes = useCallback(async () => {
-    const q = await fetchQuotes(ALL_SYMBOLS);
-    if (q.size > 0) setQuotes(q);
-  }, []);
-
   useEffect(() => {
     setSignals([]);
     setLoading(true);
     loadSignals();
-    loadQuotes();
   }, [tf, mode]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    const t1 = setInterval(loadSignals, REFRESH_MS);
-    const t2 = setInterval(loadQuotes, 15_000);
-    return () => { clearInterval(t1); clearInterval(t2); };
-  }, [loadSignals, loadQuotes]);
+    const t = setInterval(loadSignals, REFRESH_MS);
+    return () => clearInterval(t);
+  }, [loadSignals]);
 
   const filtered = useMemo(() => {
     return signals.filter((s) => {
@@ -138,7 +132,7 @@ export default function SignalsScreen() {
           </Text>
         </View>
         <Pressable
-          onPress={() => { loadSignals(); loadQuotes(); }}
+          onPress={() => { loadSignals(); }}
           disabled={loading}
           style={{
             width: 36, height: 36, borderRadius: 10,

@@ -1,0 +1,3 @@
+- [InstaForex API reality](instaforex-api.md) — chart_data.php returns 404 HTML; Yahoo Finance is the real working data source.
+- [LivePriceContext pattern](live-price-context.md) — all screens use shared context; never add per-screen polling for quotes.
+- [formatPrice signature](formatprice-sig.md) — formatPrice(symbol, price) — symbol FIRST, never (price, decimals).

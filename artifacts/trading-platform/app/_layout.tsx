@@ -21,6 +21,7 @@ import { WatchlistProvider } from "@/contexts/WatchlistContext";
 import { JournalProvider } from "@/contexts/JournalContext";
 import { SettingsProvider } from "@/contexts/SettingsContext";
 import { AlertsProvider } from "@/contexts/AlertsContext";
+import { LivePriceProvider } from "@/contexts/LivePriceContext";
 
 SplashScreen.preventAutoHideAsync();
 const queryClient = new QueryClient();
@@ -59,11 +60,13 @@ export default function RootLayout() {
                   <WatchlistProvider>
                     <JournalProvider>
                       <AlertsProvider>
-                        <GestureHandlerRootView style={{ flex: 1 }}>
-                          <KeyboardProvider>
-                            <RootLayoutNav />
-                          </KeyboardProvider>
-                        </GestureHandlerRootView>
+                        <LivePriceProvider>
+                          <GestureHandlerRootView style={{ flex: 1 }}>
+                            <KeyboardProvider>
+                              <RootLayoutNav />
+                            </KeyboardProvider>
+                          </GestureHandlerRootView>
+                        </LivePriceProvider>
                       </AlertsProvider>
                     </JournalProvider>
                   </WatchlistProvider>

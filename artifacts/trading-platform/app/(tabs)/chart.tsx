@@ -21,14 +21,14 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { useTradingMode } from "@/contexts/TradingModeContext";
 
 import { analyzeDeep, buildSignalFromDeep, type DeepAnalysis } from "@/lib/analysisEngine";
-import { fetchCandles, fetchQuote, type CandlePayload } from "@/lib/dataProviders";
+import { fetchCandles, type CandlePayload } from "@/lib/dataProviders";
+import { useLivePrice } from "@/contexts/LivePriceContext";
 import { ALL_MODES } from "@/lib/modes";
 import { formatPrice } from "@/lib/format";
 import type { MarketSymbol, Signal, Timeframe, TradingMode } from "@/lib/types";
 
 const TFS: Timeframe[] = ["M1", "M5", "M15", "M30", "H1", "H4", "D1"];
-const POLL_MS = 10000;
-const LIVE_PRICE_MS = 4000;
+const POLL_MS = 15_000;
 
 export default function ChartScreen() {
   const c = useColors();
@@ -51,14 +51,7 @@ export default function ChartScreen() {
   const [busy, setBusy] = useState(false);
   const [lastRun, setLastRun] = useState<number | null>(null);
 
-  // Live price state
-  const [livePrice, setLivePrice] = useState<number | null>(null);
-  const [liveChange, setLiveChange] = useState<number>(0);
-  const [livePctChange, setLivePctChange] = useState<number>(0);
-  const [liveSource, setLiveSource] = useState<string>("—");
-
   const reqId = useRef(0);
-  const livePriceTimer = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // Dynamic chart height: 40% of screen (within 35-45%)
   const chartH = Math.round(screenH * 0.40);
@@ -77,8 +70,7 @@ export default function ChartScreen() {
       setSignal(s);
       setLastRun(Date.now());
       // Seed live price from candle data
-      const lastClose = data.candles[data.candles.length - 1]?.close;
-      if (lastClose && !livePrice) setLivePrice(lastClose);
+      // live price comes from LivePriceContext — no local seeding needed
     } catch (_e) {
       /* silent — fallback to mock candles in analysisEngine */
     } finally {
@@ -86,18 +78,14 @@ export default function ChartScreen() {
     }
   }, [symbol, tf, mode]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Live price polling
-  const refreshLivePrice = useCallback(async () => {
-    const q = await fetchQuote(symbol);
-    if (!q) return;
-    setLivePrice(q.price);
-    setLiveChange(q.change ?? 0);
-    setLivePctChange(q.changePct ?? 0);
-    setLiveSource(q.source ?? "—");
-  }, [symbol]);
+  // Live price from unified context (shared across all screens)
+  const liveQ = useLivePrice(symbol);
+  const livePrice = liveQ?.price ?? payload?.candles[payload.candles.length - 1]?.close ?? null;
+  const liveChange = liveQ?.change ?? 0;
+  const livePctChange = liveQ?.changePct ?? 0;
+  const liveSource = liveQ?.source ?? payload?.source ?? "—";
 
   useEffect(() => {
-    setLivePrice(null);
     setDeep(null);
     setSignal(null);
     setPayload(null);
@@ -109,13 +97,6 @@ export default function ChartScreen() {
     const h = setInterval(runAnalysis, POLL_MS);
     return () => clearInterval(h);
   }, [continuous, runAnalysis]);
-
-  // Live price refresh
-  useEffect(() => {
-    refreshLivePrice();
-    livePriceTimer.current = setInterval(refreshLivePrice, LIVE_PRICE_MS);
-    return () => { if (livePriceTimer.current) clearInterval(livePriceTimer.current); };
-  }, [refreshLivePrice]);
 
   const setup = useMemo(() => {
     if (!signal || (signal.direction !== "BUY" && signal.direction !== "SELL")) return null;
@@ -201,7 +182,7 @@ export default function ChartScreen() {
           {/* Current price */}
           {displayPrice ? (
             <Text style={{ color: c.foreground, fontFamily: "Inter_700Bold", fontSize: 16 }}>
-              {formatPrice(displayPrice, decimals)}
+              {formatPrice(symbol, displayPrice)}
             </Text>
           ) : (
             <ActivityIndicator size="small" color={c.mutedForeground} />

@@ -10,7 +10,8 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { useTradingMode } from "@/contexts/TradingModeContext";
 
 import { analyzeDeep, buildSignalFromDeep, type DeepAnalysis } from "@/lib/analysisEngine";
-import { fetchCandles, fetchQuote } from "@/lib/dataProviders";
+import { fetchCandles } from "@/lib/dataProviders";
+import { useLivePrice } from "@/contexts/LivePriceContext";
 import { formatPrice } from "@/lib/format";
 import { Dropdown } from "@/components/Dropdown";
 import { Card } from "@/components/Card";
@@ -169,25 +170,20 @@ export default function IntelligenceScreen() {
     }))
   );
 
-  const [livePrice, setLivePrice] = useState<number | null>(null);
-  const [liveChange, setLiveChange] = useState<number>(0);
-  const [livePct, setLivePct] = useState<number>(0);
   const [globalBusy, setGlobalBusy] = useState(false);
 
   const reqId = useRef(0);
+
+  // Live price from unified context — no individual polling needed
+  const liveQ = useLivePrice(symbol);
+  const livePrice = liveQ?.price ?? null;
+  const liveChange = liveQ?.change ?? 0;
+  const livePct = liveQ?.changePct ?? 0;
 
   const decimals = useMemo(() => {
     const p = livePrice ?? 1;
     return p > 1000 ? 2 : p > 50 ? 3 : 5;
   }, [livePrice]);
-
-  const refreshLivePrice = useCallback(async () => {
-    const q = await fetchQuote(symbol);
-    if (!q) return;
-    setLivePrice(q.price);
-    setLiveChange(q.change ?? 0);
-    setLivePct(q.changePct ?? 0);
-  }, [symbol]);
 
   // Run MTF analysis across all timeframes
   const runMTFAnalysis = useCallback(async (sym: MarketSymbol) => {
@@ -267,13 +263,7 @@ export default function IntelligenceScreen() {
     setItems((prev) => prev.map((it) => ({ ...it, signal: null, analysis: null })));
     runAllAnalyses();
     runMTFAnalysis(symbol);
-    refreshLivePrice();
   }, [symbol, tf, mode]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  useEffect(() => {
-    const h = setInterval(refreshLivePrice, 5000);
-    return () => clearInterval(h);
-  }, [refreshLivePrice]);
 
   const visibleItems = useMemo(() =>
     activeTab === "all" ? items : items.filter((it) => it.category === activeTab),

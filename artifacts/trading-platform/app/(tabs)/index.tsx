@@ -15,7 +15,8 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { useTradingMode } from "@/contexts/TradingModeContext";
 import { useWatchlist } from "@/contexts/WatchlistContext";
 import { useAlerts } from "@/contexts/AlertsContext";
-import { fetchQuotes, fetchCandles, type QuotePayload } from "@/lib/dataProviders";
+import { fetchCandles } from "@/lib/dataProviders";
+import { useLivePrices } from "@/contexts/LivePriceContext";
 import { analyzeDeep, buildSignalFromDeep } from "@/lib/analysisEngine";
 import { formatPrice, formatPercent, formatTime } from "@/lib/format";
 import { ALL_SYMBOLS, symbolMeta } from "@/lib/symbols";
@@ -31,7 +32,6 @@ const CATS: { id: SymbolCategory | "all"; key: string }[] = [
   { id: "energy", key: "cat_energy" },
 ];
 
-const QUOTE_REFRESH_MS = 12_000;
 const SIGNAL_REFRESH_MS = 90_000;
 
 export default function MarketsScreen() {
@@ -43,25 +43,11 @@ export default function MarketsScreen() {
   const router = useRouter();
   const [cat, setCat] = useState<SymbolCategory | "all">("all");
 
-  // Live quotes for ALL symbols
-  const [quotes, setQuotes] = useState<Map<string, QuotePayload>>(new Map());
-  const [quotesLoading, setQuotesLoading] = useState(true);
-  const [quotesUpdatedAt, setQuotesUpdatedAt] = useState<number | null>(null);
+  // Live quotes from unified global context — updated every 5s across all screens
+  const { quotes, isLoaded: quotesLoaded, lastUpdated: quotesUpdatedAt } = useLivePrices();
 
   // Top signals (generated once, refresh periodically)
   const [topSignals, setTopSignals] = useState<Signal[]>([]);
-
-  const loadQuotes = useCallback(async () => {
-    try {
-      const q = await fetchQuotes(ALL_SYMBOLS);
-      if (q.size > 0) {
-        setQuotes(q);
-        setQuotesUpdatedAt(Date.now());
-      }
-    } finally {
-      setQuotesLoading(false);
-    }
-  }, []);
 
   const loadTopSignals = useCallback(async () => {
     try {
@@ -88,15 +74,13 @@ export default function MarketsScreen() {
   }, [mode]);
 
   useEffect(() => {
-    loadQuotes();
     loadTopSignals();
   }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    const t1 = setInterval(loadQuotes, QUOTE_REFRESH_MS);
-    const t2 = setInterval(loadTopSignals, SIGNAL_REFRESH_MS);
-    return () => { clearInterval(t1); clearInterval(t2); };
-  }, [loadQuotes, loadTopSignals]);
+    const t = setInterval(loadTopSignals, SIGNAL_REFRESH_MS);
+    return () => clearInterval(t);
+  }, [loadTopSignals]);
 
   // Build movers from live quotes — top 6 by abs(changePct)
   const movers = useMemo(() => {
@@ -136,9 +120,9 @@ export default function MarketsScreen() {
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
           {/* Live dot */}
           <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-            <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: quotesLoading ? c.mutedForeground : c.bullish }} />
+            <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: quotesLoaded ? c.bullish : c.mutedForeground }} />
             <Text style={{ color: c.mutedForeground, fontSize: 9 }}>
-              {quotesLoading ? "Loading..." : "LIVE"}
+              {quotesLoaded ? "LIVE" : "Loading..."}
             </Text>
           </View>
           <Pressable
@@ -384,7 +368,7 @@ export default function MarketsScreen() {
               )}
             </Card>
             <Text style={{ color: c.mutedForeground, fontSize: 10, textAlign: "center", marginTop: 8 }}>
-              {quotesUpdatedAt ? `${t("last_update")}: ${new Date(quotesUpdatedAt).toLocaleTimeString(undefined, { hour12: false })}` : "Loading..."}
+              {quotesUpdatedAt ? `${t("last_update")}: ${new Date(quotesUpdatedAt).toLocaleTimeString(undefined, { hour12: false })}` : t("chart_analyzing") + "..."}
             </Text>
           </View>
         </Section>
