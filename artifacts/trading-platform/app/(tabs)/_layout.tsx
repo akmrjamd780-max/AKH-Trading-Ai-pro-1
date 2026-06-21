@@ -46,6 +46,18 @@ function NativeTabLayout() {
         <Icon sf={{ default: "bell", selected: "bell.fill" }} />
         <Label>{t("tab_alerts")}</Label>
       </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="scanner">
+        <Icon sf={{ default: "magnifyingglass", selected: "magnifyingglass" }} />
+        <Label>{t("tab_scanner")}</Label>
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="calendar">
+        <Icon sf={{ default: "calendar", selected: "calendar" }} />
+        <Label>{t("tab_calendar")}</Label>
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="tools">
+        <Icon sf={{ default: "wrench", selected: "wrench.fill" }} />
+        <Label>{t("tab_tools")}</Label>
+      </NativeTabs.Trigger>
       <NativeTabs.Trigger name="settings">
         <Icon sf={{ default: "gearshape", selected: "gearshape.fill" }} />
         <Label>{t("tab_settings")}</Label>
@@ -99,6 +111,9 @@ function ClassicTabLayout() {
       <Tabs.Screen name="backtest" options={{ title: t("tab_lab"), tabBarIcon: sfIcon("flask", "filter") }} />
       <Tabs.Screen name="portfolio" options={{ title: t("tab_portfolio"), tabBarIcon: sfIcon("briefcase", "briefcase") }} />
       <Tabs.Screen name="alerts" options={{ title: t("tab_alerts"), tabBarIcon: sfIcon("bell", "alert-circle") }} />
+      <Tabs.Screen name="scanner" options={{ title: t("tab_scanner"), tabBarIcon: sfIcon("magnifyingglass", "search") }} />
+      <Tabs.Screen name="calendar" options={{ title: t("tab_calendar"), tabBarIcon: sfIcon("calendar", "calendar") }} />
+      <Tabs.Screen name="tools" options={{ title: t("tab_tools"), tabBarIcon: sfIcon("wrench", "tool") }} />
       <Tabs.Screen name="settings" options={{ title: t("tab_settings"), tabBarIcon: sfIcon("gearshape", "settings") }} />
     </Tabs>
   );

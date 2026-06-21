@@ -10,6 +10,9 @@ import { Sparkline } from "@/components/Sparkline";
 import { ConfidenceRing } from "@/components/ConfidenceRing";
 import { SignalBadge } from "@/components/SignalBadge";
 import { WatchlistItem } from "@/components/WatchlistItem";
+import { Heatmap } from "@/components/Heatmap";
+import { NewsFeed } from "@/components/NewsFeed";
+import { MultiSymbolComparison } from "@/components/MultiSymbolComparison";
 import { useColors } from "@/contexts/ThemeContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useTradingMode } from "@/contexts/TradingModeContext";
@@ -320,6 +323,13 @@ export default function MarketsScreen() {
           )}
         </Section>
 
+        {/* Market Heatmap */}
+        <Section title={t("heatmap_title")}>
+          <View style={{ paddingHorizontal: 16 }}>
+            <Heatmap onSelectSymbol={(s) => router.push({ pathname: "/(tabs)/chart", params: { symbol: s } })} />
+          </View>
+        </Section>
+
         {/* Watchlist */}
         <Section title={t("markets_watchlist")}>
           <ScrollView
@@ -370,6 +380,20 @@ export default function MarketsScreen() {
             <Text style={{ color: c.mutedForeground, fontSize: 10, textAlign: "center", marginTop: 8 }}>
               {quotesUpdatedAt ? `${t("last_update")}: ${new Date(quotesUpdatedAt).toLocaleTimeString(undefined, { hour12: false })}` : t("chart_analyzing") + "..."}
             </Text>
+          </View>
+        </Section>
+
+        {/* Multi-Symbol Comparison */}
+        <Section title={t("multi_comparison") ?? "Multi-Symbol Comparison"}>
+          <View style={{ paddingHorizontal: 16 }}>
+            <MultiSymbolComparison />
+          </View>
+        </Section>
+
+        {/* News Feed */}
+        <Section title={t("news_feed") ?? "Market News"}>
+          <View style={{ paddingHorizontal: 16 }}>
+            <NewsFeed />
           </View>
         </Section>
       </ScrollView>

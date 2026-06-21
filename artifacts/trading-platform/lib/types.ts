@@ -146,6 +146,8 @@ export interface RiskParams { accountSize: number; riskPercent: number; }
 
 export interface PositionSizing {
   lotSize: number; units: number; stopDistance: number; riskAmount: number; potentialReward: number;
+  contractSize: number;
+  pipSize: number;
 }
 
 export interface PaperTrade {

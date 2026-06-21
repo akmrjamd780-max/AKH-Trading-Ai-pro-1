@@ -11,6 +11,8 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { useJournal } from "@/contexts/JournalContext";
 import { useSettings } from "@/contexts/SettingsContext";
 import { calculateSize } from "@/lib/risk";
+import { hapticLight, hapticSuccess } from "@/lib/haptic";
+import { TradeStats } from "@/components/TradeStats";
 import { formatMoney, formatPrice, formatPercent, formatRelative } from "@/lib/format";
 import { useLivePrices } from "@/contexts/LivePriceContext";
 import { symbolMeta } from "@/lib/symbols";
@@ -186,7 +188,10 @@ export default function PortfolioScreen() {
                         <LevelBadge label={t("sl")} value={formatPrice(p.symbol as MarketSymbol, p.sl)} c={c} color={c.bearish} />
                         <LevelBadge label={t("tp1")} value={formatPrice(p.symbol as MarketSymbol, p.tp1)} c={c} color={c.bullish} />
                         <Pressable
-                          onPress={() => handleClose(p.id, p.symbol, p.entry, p.direction as "BUY" | "SELL", p.size)}
+                          onPress={() => {
+                            hapticLight();
+                            handleClose(p.id, p.symbol, p.entry, p.direction as "BUY" | "SELL", p.size);
+                          }}
                           style={{
                             marginLeft: "auto", paddingHorizontal: 10, paddingVertical: 3,
                             borderRadius: 6, backgroundColor: c.primary + "22",
@@ -268,6 +273,13 @@ export default function PortfolioScreen() {
                 <Text style={{ color: c.mutedForeground, fontSize: 10 }}>{calcSymbol} · Live prices from InstaForex</Text>
               </View>
             </Card>
+          </View>
+        </Section>
+
+        {/* Trade Statistics */}
+        <Section title={t("tab_stats")}>
+          <View style={{ paddingHorizontal: 16 }}>
+            <TradeStats />
           </View>
         </Section>
       </ScrollView>

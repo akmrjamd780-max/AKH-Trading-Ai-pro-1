@@ -5,6 +5,7 @@ import { SymbolView } from "expo-symbols";
 
 import { Card } from "@/components/Card";
 import { SymbolPicker } from "@/components/SymbolPicker";
+import { AlertTemplates } from "@/components/AlertTemplates";
 import { useColors } from "@/contexts/ThemeContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useAlerts } from "@/contexts/AlertsContext";
@@ -58,6 +59,11 @@ export default function AlertsScreen() {
       </View>
 
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 120 }}>
+        {/* Alert Templates */}
+        <View style={{ marginBottom: 16 }}>
+          <AlertTemplates />
+        </View>
+
         {alerts.length === 0 ? (
           <View style={{ alignItems: "center", paddingVertical: 60 }}>
             <SymbolView name="bell.slash" size={36} tintColor={c.mutedForeground} fallback={<Text>·</Text>} />

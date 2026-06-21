@@ -11,6 +11,8 @@ import { SignalBadge } from "@/components/SignalBadge";
 import { FactorGrid } from "@/components/FactorGrid";
 import { CandleChart } from "@/components/CandleChart";
 import { DEFAULT_LAYERS } from "@/components/IndicatorPanel";
+import { PLProjection } from "@/components/PLProjection";
+import { TradeChecklist } from "@/components/TradeChecklist";
 import { useColors } from "@/contexts/ThemeContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useJournal } from "@/contexts/JournalContext";
@@ -217,9 +219,37 @@ export default function SignalDetail() {
           </View>
         </Section>
 
+        {/* P&L Projection */}
+        {signal.direction !== "NEUTRAL" && sizing ? (
+          <Section title={t("pl_projection") ?? "P&L Projection"}>
+            <View style={{ paddingHorizontal: 16 }}>
+              <Card padding={12}>
+                <PLProjection
+                  entryPrice={signal.entry}
+                  stopLoss={signal.sl}
+                  takeProfit={signal.tp1}
+                  lotSize={sizing.lotSize}
+                  direction={signal.direction as "BUY" | "SELL"}
+                  contractSize={sizing.contractSize}
+                  pipSize={sizing.pipSize}
+                />
+              </Card>
+            </View>
+          </Section>
+        ) : null}
+
+        {/* Pre-Trade Checklist */}
+        <Section title={t("checklist_title") ?? "Pre-Trade Checklist"}>
+          <View style={{ paddingHorizontal: 16 }}>
+            <Card padding={12}>
+              <TradeChecklist />
+            </Card>
+          </View>
+        </Section>
+
         {/* CTA */}
         {signal.direction !== "NEUTRAL" && sizing ? (
-          <View style={{ paddingHorizontal: 16, marginTop: 18 }}>
+          <View style={{ paddingHorizontal: 16, marginTop: 18, marginBottom: 24 }}>
             <Pressable
               onPress={() => {
                 openPaperTrade({

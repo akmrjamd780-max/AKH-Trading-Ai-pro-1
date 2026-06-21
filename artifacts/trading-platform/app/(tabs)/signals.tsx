@@ -10,6 +10,7 @@ import { SignalBadge } from "@/components/SignalBadge";
 import { Sparkline } from "@/components/Sparkline";
 import { TimeframeBar } from "@/components/TimeframeBar";
 import { ModeSwitcher } from "@/components/ModeSwitcher";
+import { QuickTradeAction } from "@/components/QuickTradeAction";
 import { useColors } from "@/contexts/ThemeContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useTradingMode } from "@/contexts/TradingModeContext";
@@ -307,6 +308,11 @@ export default function SignalsScreen() {
                       height={28}
                       positive={s.direction === "BUY"}
                     />
+                  </View>
+
+                  {/* Quick Trade Action */}
+                  <View style={{ marginTop: 8 }}>
+                    <QuickTradeAction signal={s} />
                   </View>
 
                   {/* Source badge */}

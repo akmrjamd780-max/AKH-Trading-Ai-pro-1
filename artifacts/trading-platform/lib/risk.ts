@@ -21,6 +21,8 @@ export function calculateSize(
     stopDistance: stopDist,
     riskAmount,
     potentialReward,
+    contractSize: meta.contractSize,
+    pipSize: meta.pipSize,
   };
 }
 

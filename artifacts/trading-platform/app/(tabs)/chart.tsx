@@ -15,6 +15,10 @@ import { Dropdown } from "@/components/Dropdown";
 import { SetupTable } from "@/components/SetupTable";
 import { IndicatorVerdictTable } from "@/components/IndicatorVerdictTable";
 import { LiquidityPanel } from "@/components/LiquidityPanel";
+import { SentimentGauge } from "@/components/SentimentGauge";
+import { PatternOverlay } from "@/components/PatternOverlay";
+import { VolumeProfile } from "@/components/VolumeProfile";
+import { HeikinAshiChart } from "@/components/HeikinAshiChart";
 
 import { useColors } from "@/contexts/ThemeContext";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -366,6 +370,26 @@ export default function ChartScreen() {
             />
           </View>
         )}
+
+        {/* Market Sentiment */}
+        <View style={{ paddingHorizontal: 12, paddingTop: 8 }}>
+          <SentimentGauge symbol={symbol} />
+        </View>
+
+        {/* Pattern Detection */}
+        <View style={{ paddingHorizontal: 12, paddingTop: 8 }}>
+          <PatternOverlay symbol={symbol} timeframe={tf} />
+        </View>
+
+        {/* Volume Profile */}
+        <View style={{ paddingHorizontal: 12, paddingTop: 8 }}>
+          <VolumeProfile symbol={symbol} timeframe={tf} />
+        </View>
+
+        {/* Heikin-Ashi */}
+        <View style={{ paddingHorizontal: 12, paddingTop: 8, paddingBottom: 16 }}>
+          <HeikinAshiChart symbol={symbol} timeframe={tf} />
+        </View>
       </ScrollView>
 
       <SymbolPicker visible={pickerOpen} current={symbol} onSelect={setSymbol} onClose={() => setPickerOpen(false)} />
