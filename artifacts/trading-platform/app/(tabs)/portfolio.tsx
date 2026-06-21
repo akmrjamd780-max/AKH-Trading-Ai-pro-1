@@ -176,7 +176,7 @@ export default function PortfolioScreen() {
                             {formatMoney(pnl)}
                           </Text>
                           <Text style={{ color: c.mutedForeground, fontSize: 10 }}>
-                            {formatPrice(p.symbol as MarketSymbol, currentPrice)} ({pnlPct >= 0 ? "+" : ""}{pnlPct.toFixed(2)}%)
+                            {formatPrice(p.symbol, currentPrice)} ({pnlPct >= 0 ? "+" : ""}{pnlPct.toFixed(2)}%)
                           </Text>
                         </View>
                       </View>

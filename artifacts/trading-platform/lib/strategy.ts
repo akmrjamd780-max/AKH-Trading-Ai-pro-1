@@ -71,18 +71,18 @@ export function generateSignal(
   const meta = symbolMeta(symbol);
 
   const candles = a.candles;
-  const last = candles[candles.length - 1];
+  const last = candles[candles.length - 1]!;
   const price = last.close;
   const atrLast = a.indicators.atr[a.indicators.atr.length - 1] || meta.basePrice * meta.volatility;
   const ema21 = a.indicators.ema[1].values;
   const ema50 = a.indicators.ema[2].values;
   const ema200 = a.indicators.ema[3].values;
-  const rsiLast = a.indicators.rsi[a.indicators.rsi.length - 1];
-  const adxLast = a.indicators.adx[a.indicators.adx.length - 1];
-  const macdHist = a.indicators.macd.hist[a.indicators.macd.hist.length - 1];
-  const ema21Last = ema21[ema21.length - 1];
-  const ema50Last = ema50[ema50.length - 1];
-  const ema200Last = ema200[ema200.length - 1];
+  const rsiLast = a.indicators.rsi[a.indicators.rsi.length - 1] ?? 50;
+  const adxLast = a.indicators.adx[a.indicators.adx.length - 1] ?? 0;
+  const macdHist = a.indicators.macd.hist[a.indicators.macd.hist.length - 1] ?? 0;
+  const ema21Last = ema21[ema21.length - 1] ?? 0;
+  const ema50Last = ema50[ema50.length - 1] ?? 0;
+  const ema200Last = ema200[ema200.length - 1] ?? 0;
 
   // ===== Factor scoring =====
   const factors: FactorScore[] = [];

@@ -13,7 +13,7 @@ export function formatPrice(symbolOrValue: MarketSymbol | number, valueOrDecimal
     decimals = m.decimals;
   } else {
     // New signature: formatPrice(value, decimals?)
-    value = symbolOrValue;
+    value = symbolOrValue ?? 0;
     decimals = valueOrDecimals ?? 5;
   }
 

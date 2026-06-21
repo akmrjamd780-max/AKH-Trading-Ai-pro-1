@@ -353,10 +353,10 @@ export default function IntelligenceScreen() {
         backgroundColor: c.card, borderBottomWidth: 1, borderBottomColor: c.border,
       }}>
         <Text style={{ color: c.foreground, fontFamily: "Inter_700Bold", fontSize: 18 }}>
-          {livePrice ? formatPrice(livePrice, decimals) : "—"}
+          {livePrice ? formatPrice(symbol, livePrice) : "—"}
         </Text>
         <Text style={{ color: priceColor, fontSize: 12, fontWeight: "700" }}>
-          {liveChange >= 0 ? "+" : ""}{liveChange.toFixed(decimals > 3 ? 4 : 2)} ({livePct >= 0 ? "+" : ""}{livePct.toFixed(2)}%)
+          {liveChange >= 0 ? "+" : ""}{liveChange.toFixed(2)} ({livePct >= 0 ? "+" : ""}{livePct.toFixed(2)}%)
         </Text>
         <Text style={{ color: c.mutedForeground, fontSize: 11 }}>{symbol} · {tf} · InstaForex</Text>
       </View>

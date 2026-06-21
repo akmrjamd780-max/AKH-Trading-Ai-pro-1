@@ -395,8 +395,8 @@ export function buildSignalFromDeep(args: {
   if (a.premiumDiscount?.currentZone === "discount" && isBuy) reasons.push("discount_zone");
   if (a.premiumDiscount?.currentZone === "premium" && isSell) reasons.push("premium_zone");
   if (a.killZones.some((kz) => kz.active)) reasons.push("kill_zone_active");
-  if (a.zones.support[0] && Math.abs(price - a.zones.support[0]!.price) < atrLast * 1.2) reasons.push("near_support");
-  if (a.zones.resistance[0] && Math.abs(price - a.zones.resistance[0]!.price) < atrLast * 1.2) reasons.push("near_resistance");
+  if (a.zones.support[0] && Math.abs(price - a.zones.support[0].price) < atrLast * 1.2) reasons.push("near_support");
+  if (a.zones.resistance[0] && Math.abs(price - a.zones.resistance[0].price) < atrLast * 1.2) reasons.push("near_resistance");
   reasons.push(rr >= preset.minRR ? "rr_acceptable" : "rr_low");
 
   return {
