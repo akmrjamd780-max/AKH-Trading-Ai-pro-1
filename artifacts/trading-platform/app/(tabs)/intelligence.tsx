@@ -17,6 +17,7 @@ import { formatPrice } from "@/lib/format";
 import { Dropdown } from "@/components/Dropdown";
 import { Card } from "@/components/Card";
 import type { MarketSymbol, Signal, SignalState, Timeframe, TradingMode } from "@/lib/types";
+import { IndicatorReading } from "@/lib/indicators_advanced";
 
 const SYMBOLS: MarketSymbol[] = ["XAUUSD", "EURUSD", "GBPUSD", "BTCUSD", "NAS100", "US30", "XAGUSD", "USDJPY"];
 const TFS: Timeframe[] = ["M5", "M15", "M30", "H1", "H4", "D1"];
@@ -151,7 +152,7 @@ type TabKey = "all" | "smc" | "trend" | "scalp" | "breakout" | "volume" | "rever
 
 export default function IntelligenceScreen() {
   const c = useColors();
-  const { isRTL } = useLanguage();
+  const { isRTL, language, t } = useLanguage();
   const { mode } = useTradingMode();
   const { width: W } = useWindowDimensions();
 
@@ -295,6 +296,11 @@ export default function IntelligenceScreen() {
 
   const priceColor = liveChange >= 0 ? c.bullish : c.bearish;
 
+  // Indicator readings from the first completed strategy (all share the same base analysis)
+  const indicatorReadings = useMemo((): IndicatorReading[] => {
+    return (items.find((it) => it.analysis && !it.busy)?.analysis as any)?.readings ?? [];
+  }, [items]);
+
   const TABS: { key: TabKey; label: string }[] = [
     { key: "all", label: "All" },
     { key: "smc", label: "SMC" },
@@ -317,7 +323,7 @@ export default function IntelligenceScreen() {
 
   return (
     <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: c.background }}>
-      <TopBar title={isRTL ? "الذكاء التقني" : "Intelligence"} />
+      <TopBar title={isRTL ? "المؤشرات والاستراتيجيات" : "Analysis"} />
       {/* Toolbar */}
       <View style={{
         paddingHorizontal: 12, paddingVertical: 8,
@@ -507,46 +513,99 @@ export default function IntelligenceScreen() {
           )}
         </View>
 
-        {/* Strategy category tabs */}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false}
-          style={{ maxHeight: 40, marginTop: 12 }}
-          contentContainerStyle={{ paddingHorizontal: 12, paddingVertical: 4, gap: 6, flexDirection: "row" }}>
-          {TABS.map((tab) => (
-            <Pressable
-              key={tab.key}
-              onPress={() => setActiveTab(tab.key)}
-              style={{
-                paddingHorizontal: 12, paddingVertical: 5, borderRadius: 20,
-                backgroundColor: activeTab === tab.key ? c.primary : c.card,
-                borderWidth: 1, borderColor: activeTab === tab.key ? c.primary : c.border,
-              }}
-            >
-              <Text style={{ color: activeTab === tab.key ? c.primaryForeground : c.mutedForeground, fontSize: 11, fontWeight: "700" }}>
-                {tab.label}
-              </Text>
-            </Pressable>
-          ))}
-        </ScrollView>
+        {/* ── Two-column: Indicators | Strategies ─────────────────────────── */}
+        <View style={{
+          flexDirection: isRTL ? "row-reverse" : "row",
+          paddingHorizontal: 12,
+          paddingTop: 12,
+          paddingBottom: 4,
+          gap: 8,
+          alignItems: "flex-start",
+        }}>
 
-        {/* Strategy cards */}
-        <View style={{ paddingHorizontal: 12, paddingTop: 8, gap: 8 }}>
-          {visibleItems.map((item) => (
-            <StrategyCard key={item.id} item={item} c={c} decimals={decimals} livePrice={livePrice} />
-          ))}
+          {/* LEFT COLUMN — Indicators */}
+          <View style={{ flex: 4, gap: 5 }}>
+            {/* Column header */}
+            <View style={{
+              backgroundColor: c.primary + "18",
+              borderRadius: 8, padding: 7,
+              borderWidth: 1, borderColor: c.primary + "44",
+              flexDirection: "row", alignItems: "center", gap: 5,
+            }}>
+              <Feather name="sliders" size={11} color={c.primary} />
+              <Text style={{ color: c.primary, fontSize: 11, fontFamily: "Inter_700Bold" }}>
+                {isRTL ? "المؤشرات" : "Indicators"}
+              </Text>
+            </View>
+
+            {indicatorReadings.length === 0 ? (
+              <View style={{ paddingVertical: 24, alignItems: "center" }}>
+                <ActivityIndicator size="small" color={c.primary} />
+              </View>
+            ) : (
+              indicatorReadings.map((r, i) => (
+                <IndicatorRow key={(r as any).key ?? i} reading={r} c={c} />
+              ))
+            )}
+          </View>
+
+          {/* RIGHT COLUMN — Strategies */}
+          <View style={{ flex: 5, gap: 5 }}>
+            {/* Column header */}
+            <View style={{
+              backgroundColor: "#8B5CF6" + "18",
+              borderRadius: 8, padding: 7,
+              borderWidth: 1, borderColor: "#8B5CF6" + "44",
+              flexDirection: "row", alignItems: "center", gap: 5,
+            }}>
+              <Feather name="zap" size={11} color="#8B5CF6" />
+              <Text style={{ color: "#8B5CF6", fontSize: 11, fontFamily: "Inter_700Bold" }}>
+                {isRTL ? "الاستراتيجيات" : "Strategies"}
+              </Text>
+              <Text style={{ color: "#8B5CF6" + "99", fontSize: 9, marginLeft: "auto" }}>
+                {visibleItems.length}/{items.length}
+              </Text>
+            </View>
+
+            {/* Category filter chips */}
+            <ScrollView horizontal showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ gap: 4, paddingVertical: 1, flexDirection: "row" }}>
+              {TABS.map((tab) => (
+                <Pressable
+                  key={tab.key}
+                  onPress={() => setActiveTab(tab.key)}
+                  style={{
+                    paddingHorizontal: 8, paddingVertical: 4, borderRadius: 12,
+                    backgroundColor: activeTab === tab.key ? c.primary : c.card,
+                    borderWidth: 1, borderColor: activeTab === tab.key ? c.primary : c.border,
+                  }}
+                >
+                  <Text style={{ color: activeTab === tab.key ? c.primaryForeground : c.mutedForeground, fontSize: 9, fontWeight: "700" }}>
+                    {tab.label}
+                  </Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+
+            {/* Strategy cards */}
+            {visibleItems.map((item) => (
+              <StrategyCard key={item.id} item={item} c={c} symbol={symbol} livePrice={livePrice} />
+            ))}
+          </View>
         </View>
       </ScrollView>
     </SafeAreaView>
   );
 }
 
-// ── Strategy Card ─────────────────────────────────────────────────────────────
+// ── Strategy Card (compact, fits narrow right column) ─────────────────────────
 
 function StrategyCard({
-  item, c, decimals, livePrice,
+  item, c, symbol, livePrice,
 }: {
   item: StrategyItem;
   c: ReturnType<typeof useColors>;
-  decimals: number;
+  symbol: MarketSymbol;
   livePrice: number | null;
 }) {
   const catColor = CATEGORY_COLORS[item.category] ?? c.primary;
@@ -558,65 +617,81 @@ function StrategyCard({
   const totalVotes = Math.max(1, item.analysis?.readings.length ?? 1);
 
   return (
-    <Card padding={12}>
-      <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 10 }}>
-        <View style={{ paddingHorizontal: 6, paddingVertical: 3, borderRadius: 6, backgroundColor: catColor + "22", borderWidth: 1, borderColor: catColor }}>
-          <Text style={{ color: catColor, fontSize: 9, fontWeight: "800" }}>{CATEGORY_LABELS[item.category]}</Text>
+    <Card padding={9}>
+      {/* Header: category + name + signal badge */}
+      <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 5, flexWrap: "nowrap" }}>
+        <View style={{
+          paddingHorizontal: 5, paddingVertical: 2, borderRadius: 5,
+          backgroundColor: catColor + "22", borderWidth: 1, borderColor: catColor,
+          flexShrink: 0,
+        }}>
+          <Text style={{ color: catColor, fontSize: 8, fontWeight: "800" }}>{CATEGORY_LABELS[item.category]}</Text>
         </View>
-        <View style={{ flex: 1 }}>
-          <Text style={{ color: c.foreground, fontWeight: "700", fontSize: 12 }}>{item.name}</Text>
-          {sig && (
-            <Text style={{ color: c.mutedForeground, fontSize: 9, marginTop: 1 }}>
-              Entry: {formatPrice(sig.entry, decimals)} · SL: {formatPrice(sig.sl, decimals)} · RR: {sig.rr}x
-            </Text>
-          )}
-        </View>
-        <View style={{ alignItems: "flex-end" }}>
-          {item.busy ? (
-            <ActivityIndicator size="small" color={c.primary} />
-          ) : item.error ? (
-            <Text style={{ color: c.mutedForeground, fontSize: 10 }}>—</Text>
-          ) : sig ? (
-            <View>
-              <View style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, backgroundColor: sigColor + "22", borderWidth: 1, borderColor: sigColor }}>
-                <Text style={{ color: sigColor, fontSize: 11, fontWeight: "800" }}>{sig.state}</Text>
-              </View>
-              <Text style={{ color: c.mutedForeground, fontSize: 9, marginTop: 2, textAlign: "right" }}>{sig.confidence}%</Text>
+        <Text style={{ color: c.foreground, fontWeight: "700", fontSize: 10, flex: 1 }} numberOfLines={2}>
+          {item.name}
+        </Text>
+        {item.busy ? (
+          <ActivityIndicator size="small" color={c.primary} style={{ flexShrink: 0 }} />
+        ) : item.error ? (
+          <Text style={{ color: c.mutedForeground, fontSize: 9, flexShrink: 0 }}>—</Text>
+        ) : sig ? (
+          <View style={{ flexShrink: 0, alignItems: "flex-end" }}>
+            <View style={{
+              paddingHorizontal: 6, paddingVertical: 3, borderRadius: 6,
+              backgroundColor: sigColor + "22", borderWidth: 1, borderColor: sigColor,
+            }}>
+              <Text style={{ color: sigColor, fontSize: 9, fontWeight: "800" }}>{sig.state}</Text>
             </View>
-          ) : null}
-        </View>
+            <Text style={{ color: c.mutedForeground, fontSize: 8, marginTop: 1, textAlign: "right" }}>{sig.confidence}%</Text>
+          </View>
+        ) : null}
       </View>
 
+      {/* Entry · SL · RR */}
+      {sig && (
+        <Text style={{ color: c.mutedForeground, fontSize: 8, marginTop: 4 }} numberOfLines={2}>
+          {`En: ${formatPrice(symbol, sig.entry)}\nSL: ${formatPrice(symbol, sig.sl)} · RR: ${sig.rr}x`}
+        </Text>
+      )}
+
       {item.analysis && sig && (
-        <View style={{ marginTop: 8 }}>
-          <View style={{ flexDirection: "row", height: 4, borderRadius: 2, overflow: "hidden", gap: 1 }}>
-            <View style={{ flex: buyVotes, backgroundColor: c.bullish, opacity: 0.8 }} />
-            <View style={{ flex: totalVotes - buyVotes - sellVotes, backgroundColor: c.muted, opacity: 0.8 }} />
-            <View style={{ flex: sellVotes, backgroundColor: c.bearish, opacity: 0.8 }} />
+        <View style={{ marginTop: 6 }}>
+          {/* Vote bar */}
+          <View style={{ flexDirection: "row", height: 3, borderRadius: 2, overflow: "hidden", gap: 0.5 }}>
+            <View style={{ flex: buyVotes, backgroundColor: c.bullish, opacity: 0.85 }} />
+            <View style={{ flex: totalVotes - buyVotes - sellVotes, backgroundColor: c.muted, opacity: 0.85 }} />
+            <View style={{ flex: sellVotes, backgroundColor: c.bearish, opacity: 0.85 }} />
           </View>
-          <View style={{ flexDirection: "row", justifyContent: "space-between", marginTop: 3 }}>
-            <Text style={{ color: c.bullish, fontSize: 8 }}>{buyVotes} bull</Text>
-            <Text style={{ color: c.mutedForeground, fontSize: 8 }}>{totalVotes - buyVotes - sellVotes} neutral</Text>
-            <Text style={{ color: c.bearish, fontSize: 8 }}>{sellVotes} bear</Text>
+          <View style={{ flexDirection: "row", justifyContent: "space-between", marginTop: 2 }}>
+            <Text style={{ color: c.bullish, fontSize: 7 }}>{buyVotes}▲</Text>
+            <Text style={{ color: c.mutedForeground, fontSize: 7 }}>{totalVotes - buyVotes - sellVotes}—</Text>
+            <Text style={{ color: c.bearish, fontSize: 7 }}>{sellVotes}▼</Text>
           </View>
-          <View style={{ flexDirection: "row", gap: 6, marginTop: 6, flexWrap: "wrap" }}>
+
+          {/* TP levels */}
+          <View style={{ flexDirection: "row", gap: 4, marginTop: 5, flexWrap: "wrap" }}>
             {[
               { label: "TP1", price: sig.tp1, color: c.bullish },
               { label: "TP2", price: sig.tp2, color: c.bullish },
               { label: "TP3", price: sig.tp3, color: c.primary },
             ].map((tp) => (
-              <View key={tp.label} style={{ paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, backgroundColor: tp.color + "15", borderWidth: 1, borderColor: tp.color + "44" }}>
-                <Text style={{ color: tp.color, fontSize: 9, fontWeight: "700" }}>
-                  {tp.label}: {formatPrice(tp.price, decimals)}
+              <View key={tp.label} style={{
+                paddingHorizontal: 4, paddingVertical: 1.5, borderRadius: 4,
+                backgroundColor: tp.color + "15", borderWidth: 1, borderColor: tp.color + "44",
+              }}>
+                <Text style={{ color: tp.color, fontSize: 7.5, fontWeight: "700" }}>
+                  {tp.label}: {formatPrice(symbol, tp.price)}
                 </Text>
               </View>
             ))}
           </View>
+
+          {/* Reason tags (max 2) */}
           {sig.reasons.length > 0 && (
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 4, marginTop: 6 }}>
-              {sig.reasons.slice(0, 3).map((r, i) => (
-                <View key={i} style={{ paddingHorizontal: 5, paddingVertical: 1, borderRadius: 4, backgroundColor: c.muted }}>
-                  <Text style={{ color: c.mutedForeground, fontSize: 8 }}>{r.replace(/_/g, " ")}</Text>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 3, marginTop: 4 }}>
+              {sig.reasons.slice(0, 2).map((r, i) => (
+                <View key={i} style={{ paddingHorizontal: 4, paddingVertical: 1, borderRadius: 3, backgroundColor: c.muted }}>
+                  <Text style={{ color: c.mutedForeground, fontSize: 7 }}>{r.replace(/_/g, " ")}</Text>
                 </View>
               ))}
             </View>
@@ -624,5 +699,50 @@ function StrategyCard({
         </View>
       )}
     </Card>
+  );
+}
+
+// ── Indicator Row (left column compact card) ───────────────────────────────────
+
+function IndicatorRow({
+  reading, c,
+}: {
+  reading: IndicatorReading;
+  c: ReturnType<typeof useColors>;
+}) {
+  const verdict = (reading as any).verdict as "BUY" | "SELL" | "NEUTRAL";
+  const name = (reading as any).nameKey ?? (reading as any).key ?? "—";
+  const value = (reading as any).reading ?? "";
+
+  const verdictColor = verdict === "BUY" ? c.bullish : verdict === "SELL" ? c.bearish : c.mutedForeground;
+  const verdictBg = verdict === "BUY" ? c.bullish + "18" : verdict === "SELL" ? c.bearish + "18" : c.muted;
+  const verdictBorder = verdict === "BUY" ? c.bullish + "55" : verdict === "SELL" ? c.bearish + "55" : c.border;
+
+  return (
+    <View style={{
+      flexDirection: "row", alignItems: "center",
+      backgroundColor: c.card, borderRadius: 7,
+      borderWidth: 1, borderColor: c.border,
+      paddingHorizontal: 7, paddingVertical: 5, gap: 4,
+    }}>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={{ color: c.foreground, fontSize: 9, fontWeight: "700" }} numberOfLines={1}>
+          {String(name).replace(/_/g, " ")}
+        </Text>
+        {value ? (
+          <Text style={{ color: c.mutedForeground, fontSize: 7.5, marginTop: 1 }} numberOfLines={1}>
+            {String(value)}
+          </Text>
+        ) : null}
+      </View>
+      <View style={{
+        paddingHorizontal: 5, paddingVertical: 2, borderRadius: 5,
+        backgroundColor: verdictBg, borderWidth: 1, borderColor: verdictBorder,
+      }}>
+        <Text style={{ color: verdictColor, fontSize: 8, fontWeight: "800" }}>
+          {verdict === "BUY" ? "BUY" : verdict === "SELL" ? "SELL" : "—"}
+        </Text>
+      </View>
+    </View>
   );
 }

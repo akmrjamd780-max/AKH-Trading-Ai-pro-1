@@ -2,7 +2,7 @@ import { BlurView } from "expo-blur";
 import { Tabs } from "expo-router";
 import { Feather } from "@expo/vector-icons";
 import React from "react";
-import { Platform, StyleSheet, View } from "react-native";
+import { Platform, StyleSheet, View, useWindowDimensions } from "react-native";
 
 import { useColors, useTheme } from "@/contexts/ThemeContext";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -15,6 +15,8 @@ export default function TabLayout() {
   const isIOS = Platform.OS === "ios";
   const isWeb = Platform.OS === "web";
   const { t, isRTL } = useLanguage();
+  const { width: W } = useWindowDimensions();
+  const tabW = Math.floor(W / 5);
 
   const sfIcon = (fallback: keyof typeof Feather.glyphMap) =>
     ({ color }: { color: string }) =>
@@ -33,6 +35,9 @@ export default function TabLayout() {
             borderTopWidth: isWeb ? 1 : StyleSheet.hairlineWidth,
             borderTopColor: c.border,
             elevation: 0,
+            display: "flex",
+            flexDirection: "row",
+            justifyContent: "space-around",
             ...(isWeb ? { height: 84 } : {}),
           },
           tabBarBackground: () =>
@@ -45,7 +50,12 @@ export default function TabLayout() {
             fontSize: 10,
             fontFamily: isRTL ? "Cairo_500Medium" : "Inter_500Medium",
           },
-          tabBarItemStyle: { flex: 1 },
+          tabBarItemStyle: {
+            width: tabW,
+            flex: 1,
+            alignItems: "center",
+            justifyContent: "center",
+          },
         }}
       >
         <Tabs.Screen
@@ -58,21 +68,21 @@ export default function TabLayout() {
         <Tabs.Screen
           name="chart"
           options={{
-            title: t("tab_chart"),
+            title: isRTL ? "الرسم" : "Chart",
             tabBarIcon: sfIcon("activity"),
           }}
         />
         <Tabs.Screen
           name="intelligence"
           options={{
-            title: isRTL ? "إنتل" : "Intel",
-            tabBarIcon: sfIcon("cpu"),
+            title: isRTL ? "تحليل" : "Analysis",
+            tabBarIcon: sfIcon("bar-chart-2"),
           }}
         />
         <Tabs.Screen
           name="chat"
           options={{
-            title: t("tab_chat"),
+            title: isRTL ? "دردشة" : "AI Chat",
             tabBarIcon: sfIcon("message-circle"),
           }}
         />
@@ -80,7 +90,7 @@ export default function TabLayout() {
           name="robots"
           options={{
             title: isRTL ? "روبوتات" : "Robots",
-            tabBarIcon: sfIcon("server"),
+            tabBarIcon: sfIcon("cpu"),
           }}
         />
 

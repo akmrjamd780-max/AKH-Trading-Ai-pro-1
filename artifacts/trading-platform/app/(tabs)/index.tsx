@@ -9,6 +9,7 @@ import { Feather } from "@expo/vector-icons";
 
 import { Card } from "@/components/Card";
 import { SignalBadge } from "@/components/SignalBadge";
+import { Sparkline } from "@/components/Sparkline";
 import { TopBar } from "@/components/TopBar";
 import { useColors } from "@/contexts/ThemeContext";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -142,6 +143,7 @@ export default function HomeScreen() {
   }, []);
 
   const [symbolSignals, setSymbolSignals] = useState<Map<MarketSymbol, Signal>>(new Map());
+  const [sparklines, setSparklines] = useState<Map<MarketSymbol, number[]>>(new Map());
   const [loading, setLoading] = useState(true);
 
   const loadSignals = useCallback(async () => {
@@ -152,18 +154,24 @@ export default function HomeScreen() {
           const data = await fetchCandles(sym, tf);
           const deep = analyzeDeep({ symbol: sym, tf, mode, candles: data.candles });
           const sig = buildSignalFromDeep({ symbol: sym, tf, mode, deep });
-          return { sym, sig };
+          const sparkline = data.candles.slice(-20).map((c) => c.close);
+          return { sym, sig, sparkline };
         })
       );
       const map = new Map<MarketSymbol, Signal>();
+      const spark = new Map<MarketSymbol, number[]>();
       results.forEach((r) => {
-        if (r.status === "fulfilled") map.set(r.value.sym, r.value.sig);
+        if (r.status === "fulfilled") {
+          map.set(r.value.sym, r.value.sig);
+          if (r.value.sparkline.length > 1) spark.set(r.value.sym, r.value.sparkline);
+        }
       });
       if (map.size === 0) {
         const fallback = generateSignalsFor(ALL_SYMBOLS, tf, mode);
         fallback.forEach((s) => map.set(s.symbol as MarketSymbol, s));
       }
       setSymbolSignals(map);
+      setSparklines(spark);
     } catch {
       const fallback = generateSignalsFor(ALL_SYMBOLS, tf, mode);
       const map = new Map<MarketSymbol, Signal>();
@@ -356,7 +364,10 @@ export default function HomeScreen() {
                 const q = quotes.get(sym as MarketSymbol);
                 const sig = symbolSignals.get(sym as MarketSymbol);
                 const meta = symbolMeta(sym as MarketSymbol);
+                const livePrice = q?.price ?? meta.basePrice;
                 const changePct = q?.changePct ?? 0;
+                const isLive = !!q;
+                const sparklineVals = sparklines.get(sym as MarketSymbol) ?? [];
 
                 return (
                   <Pressable
@@ -375,30 +386,47 @@ export default function HomeScreen() {
                           : c.border,
                       }}
                     >
-                      {/* Row 1: symbol name + price + pulse */}
+                      {/* Row 1: symbol + pulse/category */}
                       <View style={[styles.cardHeader, { flexDirection: isRTL ? "row-reverse" : "row" }]}>
                         <View style={{ flex: 1, minWidth: 0 }}>
                           <Text style={[styles.symbolName, { color: c.foreground, fontFamily: "Inter_700Bold" }]} numberOfLines={1}>
                             {sym}
                           </Text>
-                          <View style={{ flexDirection: isRTL ? "row-reverse" : "row", alignItems: "center", gap: 5, marginTop: 1 }}>
-                            <Text style={[styles.priceInline, { color: q ? c.foreground : c.mutedForeground, fontFamily: "Inter_600SemiBold" }]} numberOfLines={1}>
-                              {q ? formatPrice(sym as MarketSymbol, q.price) : "—"}
-                            </Text>
-                            {q && (
-                              <Text style={[styles.changeInline, { color: changePct >= 0 ? c.bullish : c.bearish }]}>
-                                {changePct >= 0 ? "▲" : "▼"}{Math.abs(changePct).toFixed(2)}%
-                              </Text>
-                            )}
-                          </View>
-                        </View>
-                        <View style={{ alignItems: "flex-end", gap: 4 }}>
-                          <SignalPulse signal={sig ?? null} size={15} />
-                          <Text style={[styles.categoryText, { color: c.mutedForeground }]}>
+                          <Text style={[styles.categoryText, { color: c.mutedForeground, marginTop: 1 }]}>
                             {meta.category.toUpperCase()}
                           </Text>
                         </View>
+                        <SignalPulse signal={sig ?? null} size={15} />
                       </View>
+
+                      {/* Live price row — always visible */}
+                      <View style={{ flexDirection: isRTL ? "row-reverse" : "row", alignItems: "center", gap: 5, marginTop: 6 }}>
+                        <View style={{
+                          width: 6, height: 6, borderRadius: 3,
+                          backgroundColor: isLive ? c.bullish : c.mutedForeground,
+                        }} />
+                        <Text style={[styles.priceInline, { color: c.foreground, fontFamily: "Inter_700Bold" }]} numberOfLines={1}>
+                          {formatPrice(sym as MarketSymbol, livePrice)}
+                        </Text>
+                        {changePct !== 0 && (
+                          <Text style={[styles.changeInline, { color: changePct >= 0 ? c.bullish : c.bearish }]}>
+                            {changePct >= 0 ? "▲" : "▼"}{Math.abs(changePct).toFixed(2)}%
+                          </Text>
+                        )}
+                      </View>
+
+                      {/* Sparkline mini chart */}
+                      {sparklineVals.length > 1 && (
+                        <View style={{ marginTop: 5, marginHorizontal: -4, overflow: "hidden", borderRadius: 4 }}>
+                          <Sparkline
+                            values={sparklineVals}
+                            width={cardW - 14}
+                            height={28}
+                            fill
+                            strokeWidth={1.5}
+                          />
+                        </View>
+                      )}
 
                       {/* Signal badge */}
                       {sig && (
