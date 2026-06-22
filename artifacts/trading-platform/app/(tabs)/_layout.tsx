@@ -45,6 +45,7 @@ export default function TabLayout() {
             fontSize: 10,
             fontFamily: isRTL ? "Cairo_500Medium" : "Inter_500Medium",
           },
+          tabBarItemStyle: { flex: 1 },
         }}
       >
         <Tabs.Screen

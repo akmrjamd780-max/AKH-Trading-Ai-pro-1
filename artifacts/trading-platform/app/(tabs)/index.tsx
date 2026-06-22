@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   View, Text, ScrollView, Pressable, Dimensions, ActivityIndicator,
-  TextInput, Animated, StyleSheet,
+  Animated, StyleSheet,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
@@ -113,11 +113,33 @@ export default function HomeScreen() {
   const router = useRouter();
   const { quotes, isLoaded: quotesLoaded } = useLivePrices();
 
+  const W = Dimensions.get("window").width;
+  const cardW = (W - 16 * 2 - 8) / 2;
+
   const [tf, setTf] = useState<Timeframe>("H1");
   const [showTfDropdown, setShowTfDropdown] = useState(false);
   const [showModeDropdown, setShowModeDropdown] = useState(false);
   const [useLocalTime, setUseLocalTime] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+
+  // Animated ticker
+  const tickerAnim = useRef(new Animated.Value(W)).current;
+  const tickerLoopRef = useRef<Animated.CompositeAnimation | null>(null);
+
+  useEffect(() => {
+    const startTicker = () => {
+      tickerAnim.setValue(W - 68);
+      const anim = Animated.timing(tickerAnim, {
+        toValue: -1200,
+        duration: 28000,
+        useNativeDriver: true,
+      });
+      tickerLoopRef.current = anim;
+      anim.start(({ finished }) => { if (finished) startTicker(); });
+    };
+    startTicker();
+    return () => { tickerLoopRef.current?.stop(); };
+  }, []);
 
   const [symbolSignals, setSymbolSignals] = useState<Map<MarketSymbol, Signal>>(new Map());
   const [loading, setLoading] = useState(true);
@@ -166,9 +188,6 @@ export default function HomeScreen() {
     if (!searchQuery.trim()) return src;
     return src.filter((s) => s.toLowerCase().includes(searchQuery.toLowerCase()));
   }, [watchlist, searchQuery]);
-
-  const W = Dimensions.get("window").width;
-  const cardW = (W - 16 * 2 - 8) / 2;
 
   const currentModeName = useMemo(() => {
     const found = MODE_OPTIONS.find((m) => m.id === mode);
@@ -277,28 +296,39 @@ export default function HomeScreen() {
           </ScrollView>
         </View>
 
-        {/* News Ticker */}
-        <View style={[styles.tickerContainer, { backgroundColor: c.card, borderBottomColor: c.border }]}>
-          <View style={[styles.tickerLabel, { backgroundColor: c.bearish, flexDirection: isRTL ? "row-reverse" : "row" }]}>
-            <Feather name="radio" size={11} color="#fff" />
+        {/* News Ticker — animated marquee */}
+        <Pressable
+          onPress={() => router.push("/(tabs)/news" as never)}
+          style={[styles.tickerContainer, { backgroundColor: c.card, borderBottomColor: c.border }]}
+        >
+          <View style={[styles.tickerLabel, { backgroundColor: c.bearish, flexDirection: "row" }]}>
+            <Feather name="radio" size={10} color="#fff" />
             <Text style={[styles.tickerLabelText, { color: "#fff" }]}>
               {language === "ar" ? "أخبار" : "NEWS"}
             </Text>
           </View>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 8, gap: 0, flexDirection: isRTL ? "row-reverse" : "row" }}>
-            {MOCK_NEWS.slice(0, 5).map((item, i) => (
-              <View key={item.id} style={[styles.tickerItem, { flexDirection: isRTL ? "row-reverse" : "row" }]}>
-                {i > 0 && <View style={[styles.tickerDivider, { backgroundColor: c.border }]} />}
-                <Text style={[styles.tickerText, { color: c.foreground, fontFamily: isRTL ? "Cairo_500Medium" : "Inter_500Medium" }]} numberOfLines={1}>
-                  {language === "ar" ? item.titleAr : item.titleEn}
-                </Text>
-                {item.symbol && (
-                  <Text style={[styles.tickerSymbol, { color: c.primary }]}>{item.symbol}</Text>
-                )}
-              </View>
-            ))}
-          </ScrollView>
-        </View>
+          <View style={{ flex: 1, overflow: "hidden" }}>
+            <Animated.View style={{ flexDirection: "row", transform: [{ translateX: tickerAnim }] }}>
+              {[...MOCK_NEWS, ...MOCK_NEWS].map((item, i) => (
+                <View key={`${item.id}-${i}`} style={[styles.tickerItem, { flexDirection: "row" }]}>
+                  <Text
+                    style={[styles.tickerText, { color: c.foreground, fontFamily: isRTL ? "Cairo_500Medium" : "Inter_500Medium" }]}
+                    numberOfLines={1}
+                  >
+                    {language === "ar" ? item.titleAr : item.titleEn}
+                  </Text>
+                  {item.symbol && (
+                    <Text style={[styles.tickerSymbol, { color: c.primary }]}>{item.symbol}</Text>
+                  )}
+                  <View style={[styles.tickerDivider, { backgroundColor: c.border }]} />
+                </View>
+              ))}
+            </Animated.View>
+          </View>
+          <View style={{ paddingRight: 8 }}>
+            <Feather name="chevron-right" size={12} color={c.mutedForeground} />
+          </View>
+        </Pressable>
 
         {/* Symbol Grid */}
         <View style={{ paddingHorizontal: 16, paddingTop: 16 }}>
@@ -335,44 +365,44 @@ export default function HomeScreen() {
                     style={({ pressed }) => [{ opacity: pressed ? 0.8 : 1, width: cardW }]}
                   >
                     <Card
-                      padding={12}
+                      padding={11}
                       style={{
                         borderWidth: 1,
                         borderColor: sig && sig.state === "BUY"
-                          ? c.bullish + "40"
+                          ? c.bullish + "50"
                           : sig && sig.state === "SELL"
-                          ? c.bearish + "40"
+                          ? c.bearish + "50"
                           : c.border,
                       }}
                     >
-                      {/* Header row: symbol + pulse */}
+                      {/* Row 1: symbol name + price + pulse */}
                       <View style={[styles.cardHeader, { flexDirection: isRTL ? "row-reverse" : "row" }]}>
-                        <View style={{ flex: 1 }}>
-                          <Text style={[styles.symbolName, { color: c.foreground, fontFamily: "Inter_700Bold" }]}>
+                        <View style={{ flex: 1, minWidth: 0 }}>
+                          <Text style={[styles.symbolName, { color: c.foreground, fontFamily: "Inter_700Bold" }]} numberOfLines={1}>
                             {sym}
                           </Text>
+                          <View style={{ flexDirection: isRTL ? "row-reverse" : "row", alignItems: "center", gap: 5, marginTop: 1 }}>
+                            <Text style={[styles.priceInline, { color: q ? c.foreground : c.mutedForeground, fontFamily: "Inter_600SemiBold" }]} numberOfLines={1}>
+                              {q ? formatPrice(sym as MarketSymbol, q.price) : "—"}
+                            </Text>
+                            {q && (
+                              <Text style={[styles.changeInline, { color: changePct >= 0 ? c.bullish : c.bearish }]}>
+                                {changePct >= 0 ? "▲" : "▼"}{Math.abs(changePct).toFixed(2)}%
+                              </Text>
+                            )}
+                          </View>
+                        </View>
+                        <View style={{ alignItems: "flex-end", gap: 4 }}>
+                          <SignalPulse signal={sig ?? null} size={15} />
                           <Text style={[styles.categoryText, { color: c.mutedForeground }]}>
                             {meta.category.toUpperCase()}
                           </Text>
                         </View>
-                        <SignalPulse signal={sig ?? null} size={16} />
-                      </View>
-
-                      {/* Price & Change */}
-                      <View style={[styles.priceRow, { flexDirection: isRTL ? "row-reverse" : "row" }]}>
-                        <Text style={[styles.priceText, { color: c.foreground, fontFamily: "Inter_700Bold" }]}>
-                          {q ? formatPrice(sym as MarketSymbol, q.price) : "—"}
-                        </Text>
-                        {q && (
-                          <Text style={[styles.changeText, { color: changePct >= 0 ? c.bullish : c.bearish, fontFamily: "Inter_600SemiBold" }]}>
-                            {changePct >= 0 ? "+" : ""}{changePct.toFixed(2)}%
-                          </Text>
-                        )}
                       </View>
 
                       {/* Signal badge */}
                       {sig && (
-                        <View style={[{ marginTop: 6, flexDirection: isRTL ? "row-reverse" : "row", alignItems: "center", gap: 6 }]}>
+                        <View style={[{ marginTop: 5, flexDirection: isRTL ? "row-reverse" : "row", alignItems: "center", gap: 6 }]}>
                           <SignalBadge state={sig.state} />
                           {sig.confidence > 0 && (
                             <Text style={[styles.confText, { color: c.mutedForeground }]}>
@@ -433,14 +463,14 @@ const styles = StyleSheet.create({
   dropdown: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    borderRadius: 10,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: 8,
     borderWidth: 1,
-    gap: 6,
+    gap: 5,
   },
   dropdownValue: {
-    fontSize: 13,
+    fontSize: 12,
     flex: 1,
   },
   dropdownMenu: {
@@ -578,15 +608,23 @@ const styles = StyleSheet.create({
   cardHeader: {
     justifyContent: "space-between",
     alignItems: "flex-start",
-    marginBottom: 6,
+    marginBottom: 5,
   },
   symbolName: {
-    fontSize: 14,
+    fontSize: 13,
+    fontFamily: "Inter_700Bold",
   },
   categoryText: {
-    fontSize: 9,
+    fontSize: 8,
     fontFamily: "Inter_500Medium",
-    marginTop: 1,
+    letterSpacing: 0.5,
+  },
+  priceInline: {
+    fontSize: 12,
+  },
+  changeInline: {
+    fontSize: 10,
+    fontFamily: "Inter_600SemiBold",
   },
   priceRow: {
     justifyContent: "space-between",

@@ -128,31 +128,23 @@ export default function ChartScreen() {
     <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: c.background }}>
       <TopBar title={symbol} />
 
-      {/* Toolbar */}
-      <View style={[styles.toolbar, { borderBottomColor: c.border, flexDirection: isRTL ? "row-reverse" : "row" }]}>
+      {/* Toolbar — Row 1: symbol + actions */}
+      <View style={[styles.toolbarRow, { borderBottomColor: "transparent", flexDirection: isRTL ? "row-reverse" : "row" }]}>
         <Pressable
           onPress={() => setPickerOpen(true)}
           style={[styles.symbolBtn, { borderColor: c.border, backgroundColor: c.card, flexDirection: isRTL ? "row-reverse" : "row" }]}
         >
           <Text style={[styles.symbolText, { color: c.foreground, fontFamily: "Inter_700Bold" }]}>{symbol}</Text>
-          <Feather name="chevron-down" size={11} color={c.mutedForeground} />
+          <Feather name="chevron-down" size={10} color={c.mutedForeground} />
         </Pressable>
-
-        <Dropdown<Timeframe> value={tf} onChange={setTf} width={68} options={TFS.map((s) => ({ value: s, label: s }))} />
-        <Dropdown<TradingMode> value={mode} onChange={setMode} width={100} options={ALL_MODES.map((m) => ({ value: m, label: m }))} />
-
         <View style={{ flex: 1 }} />
-
         <Pressable
           onPress={() => setContinuous((v) => !v)}
           style={[styles.iconBtn, { borderColor: continuous ? c.primary : c.border, backgroundColor: continuous ? c.primary + "18" : c.card }]}
         >
           <Feather name={continuous ? "play-circle" : "pause-circle"} size={14} color={continuous ? c.primary : c.mutedForeground} />
         </Pressable>
-        <Pressable
-          onPress={() => setIndOpen(true)}
-          style={[styles.iconBtn, { borderColor: c.border, backgroundColor: c.card }]}
-        >
+        <Pressable onPress={() => setIndOpen(true)} style={[styles.iconBtn, { borderColor: c.border, backgroundColor: c.card }]}>
           <Feather name="sliders" size={14} color={c.foreground} />
         </Pressable>
         <Pressable
@@ -162,9 +154,26 @@ export default function ChartScreen() {
         >
           {busy ? <ActivityIndicator size="small" color={c.primaryForeground} /> : <Feather name="zap" size={12} color={c.primaryForeground} />}
           <Text style={[styles.analyzeBtnText, { color: c.primaryForeground, fontFamily: isRTL ? "Cairo_700Bold" : "Inter_700Bold" }]}>
-            {busy ? (language === "ar" ? "تحليل..." : "Analyzing...") : (language === "ar" ? "تحليل" : "Analyze")}
+            {busy ? (language === "ar" ? "..." : "...") : (language === "ar" ? "تحليل" : "Analyze")}
           </Text>
         </Pressable>
+      </View>
+
+      {/* Toolbar — Row 2: TF + Mode */}
+      <View style={[styles.toolbarRow, { borderBottomColor: c.border, flexDirection: isRTL ? "row-reverse" : "row" }]}>
+        <Text style={{ color: c.mutedForeground, fontSize: 10, fontFamily: "Inter_400Regular" }}>
+          {language === "ar" ? "الإطار" : "TF"}
+        </Text>
+        <Dropdown<Timeframe> value={tf} onChange={setTf} width={58} options={TFS.map((s) => ({ value: s, label: s }))} />
+        <View style={{ width: 1, height: 16, backgroundColor: c.border }} />
+        <Text style={{ color: c.mutedForeground, fontSize: 10, fontFamily: "Inter_400Regular" }}>
+          {language === "ar" ? "النمط" : "Mode"}
+        </Text>
+        <Dropdown<TradingMode> value={mode} onChange={setMode} width={110} options={ALL_MODES.map((m) => ({ value: m, label: m }))} />
+        <View style={{ flex: 1 }} />
+        <Text style={{ color: c.mutedForeground, fontSize: 9, fontFamily: "Inter_400Regular" }}>
+          {lastUpdateStr}
+        </Text>
       </View>
 
       {/* Live price bar */}
@@ -367,9 +376,9 @@ function ExecCell({ label, value, color, isRTL }: { label: string; value: string
 }
 
 const styles = StyleSheet.create({
-  toolbar: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+  toolbarRow: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
     borderBottomWidth: StyleSheet.hairlineWidth,
     alignItems: "center",
     gap: 6,
