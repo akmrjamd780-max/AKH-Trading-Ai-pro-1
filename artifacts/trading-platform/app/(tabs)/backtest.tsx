@@ -12,6 +12,7 @@ import { SymbolPicker } from "@/components/SymbolPicker";
 import { useColors } from "@/contexts/ThemeContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useTradingMode } from "@/contexts/TradingModeContext";
+import { TopBar } from "@/components/TopBar";
 import { runBacktest, runBacktestOnCandles } from "@/lib/backtest";
 import { fetchCandles } from "@/lib/dataProviders";
 import { formatMoney, formatNumber, formatPercent, formatTime } from "@/lib/format";
@@ -48,10 +49,8 @@ export default function BacktestScreen() {
 
   return (
     <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: c.background }}>
+      <TopBar title={isRTL ? "المختبر" : "Lab"} />
       <ScrollView contentContainerStyle={{ paddingBottom: 120 }}>
-        <View style={{ paddingHorizontal: 16, paddingVertical: 10 }}>
-          <Text style={{ color: c.foreground, fontFamily: "Inter_700Bold", fontSize: 22 }}>{t("lab_title")}</Text>
-        </View>
 
         <View style={{ paddingHorizontal: 16, marginBottom: 12 }}>
           <Card padding={14}>

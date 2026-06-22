@@ -11,6 +11,7 @@ import { fetchCandles } from "@/lib/dataProviders";
 import { chat, ChatMsg } from "@/lib/chatClient";
 import type { MarketSymbol, Timeframe } from "@/lib/types";
 import { Dropdown } from "@/components/Dropdown";
+import { TopBar } from "@/components/TopBar";
 
 const SYMBOLS: MarketSymbol[] = ["XAUUSD", "EURUSD", "GBPUSD", "USDJPY", "BTCUSD", "ETHUSD", "NAS100", "SPX500"];
 const TFS: Timeframe[] = ["M5", "M15", "M30", "H1", "H4", "D1"];
@@ -83,9 +84,8 @@ export default function ChatScreen() {
 
   return (
     <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: c.background }}>
+      <TopBar title={language === "ar" ? "المساعد الذكي" : "AI Assistant"} />
       <View style={[styles.header, { borderBottomColor: c.border }]}>
-        <Text style={[styles.title, { color: c.foreground }]}>{t("chat_title")}</Text>
-        <Text style={[styles.subtitle, { color: c.mutedForeground }]}>{t("chat_subtitle")}</Text>
         <View style={[styles.controls, { flexDirection: isRTL ? "row-reverse" : "row" }]}>
           <Dropdown<MarketSymbol> value={symbol} onChange={setSymbol} width={120}
             options={SYMBOLS.map((s) => ({ value: s, label: s }))} label={t("symbol")} />

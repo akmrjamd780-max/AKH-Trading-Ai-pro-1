@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ActivityIndicator, Pressable, ScrollView, Text, View, useWindowDimensions,
+  ActivityIndicator, Pressable, ScrollView, Text, View, useWindowDimensions, StyleSheet,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams } from "expo-router";
@@ -16,9 +16,7 @@ import { SetupTable } from "@/components/SetupTable";
 import { IndicatorVerdictTable } from "@/components/IndicatorVerdictTable";
 import { LiquidityPanel } from "@/components/LiquidityPanel";
 import { SentimentGauge } from "@/components/SentimentGauge";
-import { PatternOverlay } from "@/components/PatternOverlay";
-import { VolumeProfile } from "@/components/VolumeProfile";
-import { HeikinAshiChart } from "@/components/HeikinAshiChart";
+import { TopBar } from "@/components/TopBar";
 
 import { useColors } from "@/contexts/ThemeContext";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -29,6 +27,7 @@ import { fetchCandles, type CandlePayload } from "@/lib/dataProviders";
 import { useLivePrice } from "@/contexts/LivePriceContext";
 import { ALL_MODES } from "@/lib/modes";
 import { formatPrice } from "@/lib/format";
+import { explainSignal } from "@/lib/explain";
 import type { MarketSymbol, Signal, Timeframe, TradingMode } from "@/lib/types";
 
 const TFS: Timeframe[] = ["M1", "M5", "M15", "M30", "H1", "H4", "D1"];
@@ -36,7 +35,7 @@ const POLL_MS = 15_000;
 
 export default function ChartScreen() {
   const c = useColors();
-  const { t, isRTL } = useLanguage();
+  const { t, isRTL, language } = useLanguage();
   const { mode, setMode } = useTradingMode();
   const params = useLocalSearchParams<{ symbol?: string }>();
   const { width: W, height: screenH } = useWindowDimensions();
@@ -48,6 +47,7 @@ export default function ChartScreen() {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [indOpen, setIndOpen] = useState(false);
   const [continuous, setContinuous] = useState(true);
+  const [chartExpanded, setChartExpanded] = useState(false);
 
   const [payload, setPayload] = useState<CandlePayload | null>(null);
   const [deep, setDeep] = useState<DeepAnalysis | null>(null);
@@ -57,8 +57,8 @@ export default function ChartScreen() {
 
   const reqId = useRef(0);
 
-  // Dynamic chart height: 40% of screen (within 35-45%)
-  const chartH = Math.round(screenH * 0.40);
+  // Chart height: 30% default, 45% when expanded
+  const chartH = Math.round(screenH * (chartExpanded ? 0.45 : 0.30));
 
   const runAnalysis = useCallback(async () => {
     const id = ++reqId.current;
@@ -73,16 +73,13 @@ export default function ChartScreen() {
       setDeep(d);
       setSignal(s);
       setLastRun(Date.now());
-      // Seed live price from candle data
-      // live price comes from LivePriceContext — no local seeding needed
     } catch (_e) {
-      /* silent — fallback to mock candles in analysisEngine */
+      /* silent */
     } finally {
       if (id === reqId.current) setBusy(false);
     }
-  }, [symbol, tf, mode]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [symbol, tf, mode]);
 
-  // Live price from unified context (shared across all screens)
   const liveQ = useLivePrice(symbol);
   const livePrice = liveQ?.price ?? payload?.candles[payload.candles.length - 1]?.close ?? null;
   const liveChange = liveQ?.change ?? 0;
@@ -90,11 +87,9 @@ export default function ChartScreen() {
   const liveSource = liveQ?.source ?? payload?.source ?? "—";
 
   useEffect(() => {
-    setDeep(null);
-    setSignal(null);
-    setPayload(null);
+    setDeep(null); setSignal(null); setPayload(null);
     runAnalysis();
-  }, [symbol, tf, mode]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [symbol, tf, mode]);
 
   useEffect(() => {
     if (!continuous) return;
@@ -114,192 +109,192 @@ export default function ChartScreen() {
 
   const displayPrice = livePrice ?? payload?.candles[payload.candles.length - 1]?.close;
   const priceColor = liveChange >= 0 ? c.bullish : c.bearish;
-  const sourceColor = liveSource === "instaforex" ? c.bullish : liveSource === "yahoo" ? c.primary : liveSource === "binance" ? "#F7931A" : c.mutedForeground;
+  const sourceColor = liveSource === "yahoo" ? c.primary : liveSource === "binance" ? "#F7931A" : c.bullish;
   const lastUpdateStr = lastRun ? new Date(lastRun).toLocaleTimeString(undefined, { hour12: false }) : "—";
-
   const activeKillZone = deep?.killZones.find((kz) => kz.active);
   const pdZone = deep?.premiumDiscount;
   const pdColor = pdZone?.currentZone === "discount" ? c.bullish : pdZone?.currentZone === "premium" ? c.bearish : c.mutedForeground;
 
+  // Signal reasons
+  const reasons = useMemo(() => {
+    if (!signal || !deep) return [];
+    try { return explainSignal(signal, language as "en" | "ar"); } catch { return []; }
+  }, [signal, deep, language]);
+
+  const isActionable = signal && ["BUY", "SELL"].includes(signal.state);
+  const sigColor = signal?.state === "BUY" ? c.bullish : signal?.state === "SELL" ? c.bearish : c.mutedForeground;
+
   return (
     <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: c.background }}>
-      {/* Header Row */}
-      <View style={{
-        paddingHorizontal: 12, paddingVertical: 6,
-        flexDirection: isRTL ? "row-reverse" : "row",
-        alignItems: "center", gap: 8,
-        borderBottomWidth: 1, borderBottomColor: c.border,
-      }}>
-        {/* Symbol picker button */}
+      <TopBar title={symbol} />
+
+      {/* Toolbar */}
+      <View style={[styles.toolbar, { borderBottomColor: c.border, flexDirection: isRTL ? "row-reverse" : "row" }]}>
         <Pressable
           onPress={() => setPickerOpen(true)}
-          style={{
-            paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8,
-            borderWidth: 1, borderColor: c.border, backgroundColor: c.card,
-            flexDirection: "row", alignItems: "center", gap: 4, minWidth: 90,
-          }}
+          style={[styles.symbolBtn, { borderColor: c.border, backgroundColor: c.card, flexDirection: isRTL ? "row-reverse" : "row" }]}
         >
-          <Text style={{ color: c.foreground, fontFamily: "Inter_700Bold", fontSize: 13 }}>{symbol}</Text>
+          <Text style={[styles.symbolText, { color: c.foreground, fontFamily: "Inter_700Bold" }]}>{symbol}</Text>
           <Feather name="chevron-down" size={11} color={c.mutedForeground} />
         </Pressable>
 
-        <Dropdown<Timeframe>
-          value={tf} onChange={setTf} width={68}
-          options={TFS.map((s) => ({ value: s, label: s }))}
-        />
-
-        <Dropdown<TradingMode>
-          value={mode} onChange={setMode} width={110}
-          options={ALL_MODES.map((m) => ({ value: m, label: m }))}
-        />
+        <Dropdown<Timeframe> value={tf} onChange={setTf} width={68} options={TFS.map((s) => ({ value: s, label: s }))} />
+        <Dropdown<TradingMode> value={mode} onChange={setMode} width={100} options={ALL_MODES.map((m) => ({ value: m, label: m }))} />
 
         <View style={{ flex: 1 }} />
 
-        {/* Indicator toggle */}
+        <Pressable
+          onPress={() => setContinuous((v) => !v)}
+          style={[styles.iconBtn, { borderColor: continuous ? c.primary : c.border, backgroundColor: continuous ? c.primary + "18" : c.card }]}
+        >
+          <Feather name={continuous ? "play-circle" : "pause-circle"} size={14} color={continuous ? c.primary : c.mutedForeground} />
+        </Pressable>
         <Pressable
           onPress={() => setIndOpen(true)}
-          style={{
-            width: 34, height: 34, borderRadius: 8,
-            borderWidth: 1, borderColor: c.border, backgroundColor: c.card,
-            alignItems: "center", justifyContent: "center",
-          }}
+          style={[styles.iconBtn, { borderColor: c.border, backgroundColor: c.card }]}
         >
           <Feather name="sliders" size={14} color={c.foreground} />
         </Pressable>
+        <Pressable
+          onPress={runAnalysis}
+          disabled={busy}
+          style={[styles.analyzeBtn, { backgroundColor: c.primary, opacity: busy ? 0.6 : 1, flexDirection: isRTL ? "row-reverse" : "row" }]}
+        >
+          {busy ? <ActivityIndicator size="small" color={c.primaryForeground} /> : <Feather name="zap" size={12} color={c.primaryForeground} />}
+          <Text style={[styles.analyzeBtnText, { color: c.primaryForeground, fontFamily: isRTL ? "Cairo_700Bold" : "Inter_700Bold" }]}>
+            {busy ? (language === "ar" ? "تحليل..." : "Analyzing...") : (language === "ar" ? "تحليل" : "Analyze")}
+          </Text>
+        </Pressable>
       </View>
 
-      {/* Live Price Banner */}
-      <View style={{
-        paddingHorizontal: 12, paddingVertical: 5,
-        flexDirection: isRTL ? "row-reverse" : "row",
-        alignItems: "center", justifyContent: "space-between",
-        backgroundColor: c.card,
-        borderBottomWidth: 1, borderBottomColor: c.border,
-      }}>
+      {/* Live price bar */}
+      <View style={[styles.priceBar, { backgroundColor: c.card, borderBottomColor: c.border, flexDirection: isRTL ? "row-reverse" : "row" }]}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-          {/* Live dot */}
           <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
             <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: sourceColor }} />
-            <Text style={{ color: c.mutedForeground, fontSize: 10 }}>{liveSource.toUpperCase()}</Text>
+            <Text style={[styles.sourceText, { color: c.mutedForeground }]}>{liveSource.toUpperCase()}</Text>
           </View>
-
-          {/* Current price */}
           {displayPrice ? (
-            <Text style={{ color: c.foreground, fontFamily: "Inter_700Bold", fontSize: 16 }}>
+            <Text style={[styles.priceValue, { color: c.foreground, fontFamily: "Inter_700Bold" }]}>
               {formatPrice(symbol, displayPrice)}
             </Text>
-          ) : (
-            <ActivityIndicator size="small" color={c.mutedForeground} />
-          )}
-
-          {/* Change */}
-          <Text style={{ color: priceColor, fontSize: 11, fontWeight: "700" }}>
-            {liveChange >= 0 ? "+" : ""}{liveChange.toFixed(decimals > 3 ? 4 : 2)}
-            {" "}({livePctChange >= 0 ? "+" : ""}{livePctChange.toFixed(2)}%)
+          ) : <ActivityIndicator size="small" color={c.mutedForeground} />}
+          <Text style={[styles.changeValue, { color: priceColor, fontFamily: "Inter_600SemiBold" }]}>
+            {liveChange >= 0 ? "+" : ""}{liveChange.toFixed(decimals > 3 ? 4 : 2)} ({livePctChange >= 0 ? "+" : ""}{livePctChange.toFixed(2)}%)
           </Text>
         </View>
-
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-          {/* Premium/Discount badge */}
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
           {pdZone && (
-            <View style={{ paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, backgroundColor: pdColor + "22" }}>
-              <Text style={{ color: pdColor, fontSize: 9, fontWeight: "700" }}>
-                {pdZone.currentZone === "premium" ? "PREMIUM" : pdZone.currentZone === "discount" ? "DISCOUNT" : "EQ"}
-                {" "}{Math.abs(pdZone.currentPct)}%
+            <View style={[styles.badge, { backgroundColor: pdColor + "22" }]}>
+              <Text style={[styles.badgeText, { color: pdColor }]}>
+                {pdZone.currentZone === "premium" ? "PREMIUM" : pdZone.currentZone === "discount" ? "DISCOUNT" : "EQ"} {Math.abs(pdZone.currentPct)}%
               </Text>
             </View>
           )}
-          {/* Kill zone badge */}
           {activeKillZone && (
-            <View style={{ paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, backgroundColor: activeKillZone.color + "33" }}>
-              <Text style={{ color: activeKillZone.color, fontSize: 9, fontWeight: "700" }}>
-                {activeKillZone.name.toUpperCase()} KZ
-              </Text>
+            <View style={[styles.badge, { backgroundColor: activeKillZone.color + "33" }]}>
+              <Text style={[styles.badgeText, { color: activeKillZone.color }]}>{activeKillZone.name.toUpperCase()} KZ</Text>
             </View>
           )}
-
-          {/* Analyze controls */}
-          <Pressable
-            onPress={() => setContinuous((v) => !v)}
-            style={{
-              paddingHorizontal: 6, paddingVertical: 3, borderRadius: 6, borderWidth: 1,
-              borderColor: continuous ? c.primary : c.border,
-              backgroundColor: continuous ? c.primary + "22" : c.card,
-              flexDirection: "row", alignItems: "center", gap: 3,
-            }}
-          >
-            <Feather name={continuous ? "play-circle" : "pause-circle"} size={10} color={continuous ? c.primary : c.mutedForeground} />
-            <Text style={{ color: continuous ? c.primary : c.mutedForeground, fontSize: 9, fontWeight: "700" }}>
-              {t("an_continuous")}
-            </Text>
-          </Pressable>
-
-          <Pressable
-            onPress={runAnalysis}
-            disabled={busy}
-            style={{
-              paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8,
-              backgroundColor: c.primary, opacity: busy ? 0.6 : 1,
-              flexDirection: "row", alignItems: "center", gap: 5,
-            }}
-          >
-            {busy
-              ? <ActivityIndicator size="small" color={c.primaryForeground} />
-              : <Feather name="zap" size={11} color={c.primaryForeground} />}
-            <Text style={{ color: c.primaryForeground, fontSize: 11, fontWeight: "800" }}>
-              {busy ? t("chart_analyzing") : t("chart_analyze")}
-            </Text>
-          </Pressable>
+          <Text style={[styles.lastUpdateText, { color: c.mutedForeground }]}>
+            {lastUpdateStr} · {signal ? `${signal.confidence}%` : "—"}
+          </Text>
         </View>
       </View>
 
-      {/* Last analysis time */}
-      <View style={{ paddingHorizontal: 12, paddingVertical: 3, backgroundColor: c.background }}>
-        <Text style={{ color: c.mutedForeground, fontSize: 9 }}>
-          {t("an_last")}: {lastUpdateStr} · {payload?.source ?? "—"}
-          {signal ? ` · ${t("confidence")}: ${signal.confidence}%` : ""}
-        </Text>
-      </View>
+      <ScrollView contentContainerStyle={{ paddingBottom: 120 }} showsVerticalScrollIndicator={false} bounces={false}>
+        {/* Chart with expand button */}
+        <View style={{ position: "relative" }}>
+          {deep ? (
+            <CandleChart
+              analysis={deep} symbol={symbol} width={W} height={chartH}
+              layers={layers} setup={setup} showHeader={false}
+              fib={layers.fib ? deep.fib : null} livePrice={livePrice ?? undefined}
+            />
+          ) : (
+            <View style={{ height: chartH, alignItems: "center", justifyContent: "center", backgroundColor: c.card }}>
+              <ActivityIndicator color={c.primary} size="large" />
+              <Text style={[styles.loadingText, { color: c.mutedForeground, fontFamily: isRTL ? "Cairo_400Regular" : "Inter_400Regular" }]}>
+                {language === "ar" ? "جارٍ التحليل..." : "Analyzing..."}
+              </Text>
+            </View>
+          )}
+          {/* Expand/collapse button */}
+          <Pressable
+            onPress={() => setChartExpanded((v) => !v)}
+            style={[styles.expandBtn, { backgroundColor: c.card, borderColor: c.border, [isRTL ? "left" : "right"]: 8 }]}
+          >
+            <Feather name={chartExpanded ? "minimize-2" : "maximize-2"} size={13} color={c.foreground} />
+          </Pressable>
+        </View>
 
-      <ScrollView
-        contentContainerStyle={{ paddingBottom: 120 }}
-        showsVerticalScrollIndicator={false}
-        bounces={false}
-        keyboardShouldPersistTaps="handled"
-      >
-        {/* Chart — 40% of screen height */}
-        {deep ? (
-          <CandleChart
-            analysis={deep}
-            symbol={symbol}
-            width={W}
-            height={chartH}
-            layers={layers}
-            setup={setup}
-            showHeader={false}
-            fib={layers.fib ? deep.fib : null}
-            livePrice={livePrice ?? undefined}
-          />
-        ) : (
-          <View style={{ height: chartH, alignItems: "center", justifyContent: "center", backgroundColor: c.card }}>
-            <ActivityIndicator color={c.primary} size="large" />
-            <Text style={{ color: c.mutedForeground, marginTop: 8, fontSize: 12 }}>
-              {t("chart_analyzing")}...
-            </Text>
+        <Text style={[styles.zoomHint, { color: c.mutedForeground }]}>
+          {language === "ar" ? "ابسط إصبعين للتكبير · اسحب للتحريك" : "Pinch to zoom · drag to pan"}
+        </Text>
+
+        {/* Trade Execution Box */}
+        {isActionable && signal && (
+          <View style={{ paddingHorizontal: 16, paddingTop: 8 }}>
+            <View style={[styles.executionBox, { backgroundColor: c.card, borderColor: sigColor + "40", borderWidth: 1.5 }]}>
+              <View style={[styles.executionHeader, { flexDirection: isRTL ? "row-reverse" : "row", borderBottomColor: c.border }]}>
+                <View style={[styles.directionBadge, { backgroundColor: sigColor + "18", borderColor: sigColor + "40" }]}>
+                  <Feather name={signal.state === "BUY" ? "trending-up" : "trending-down"} size={14} color={sigColor} />
+                  <Text style={[styles.directionText, { color: sigColor, fontFamily: isRTL ? "Cairo_700Bold" : "Inter_700Bold" }]}>
+                    {signal.state === "BUY" ? (language === "ar" ? "شراء" : "BUY") : (language === "ar" ? "بيع" : "SELL")}
+                  </Text>
+                </View>
+                <Text style={[styles.executionTitle, { color: c.foreground, fontFamily: isRTL ? "Cairo_700Bold" : "Inter_700Bold" }]}>
+                  {language === "ar" ? "تفاصيل الصفقة" : "Trade Execution"}
+                </Text>
+                <View style={[styles.rrBadge, { backgroundColor: c.primary + "18" }]}>
+                  <Text style={[styles.rrText, { color: c.primary, fontFamily: "Inter_700Bold" }]}>
+                    R/R 1:{signal.rr.toFixed(1)}
+                  </Text>
+                </View>
+              </View>
+              <View style={[styles.executionGrid, { flexDirection: isRTL ? "row-reverse" : "row" }]}>
+                <ExecCell label={language === "ar" ? "الدخول" : "Entry"} value={formatPrice(symbol, signal.entry)} color={c.foreground} isRTL={isRTL} />
+                <ExecCell label={language === "ar" ? "وقف الخسارة" : "Stop Loss"} value={formatPrice(symbol, signal.sl)} color={c.bearish} isRTL={isRTL} />
+                <ExecCell label="TP 1" value={formatPrice(symbol, signal.tp1)} color={c.bullish} isRTL={isRTL} />
+                {signal.tp2 > 0 && <ExecCell label="TP 2" value={formatPrice(symbol, signal.tp2)} color={c.bullish} isRTL={isRTL} />}
+                {signal.tp3 > 0 && <ExecCell label="TP 3" value={formatPrice(symbol, signal.tp3)} color={c.bullish} isRTL={isRTL} />}
+                <ExecCell label={language === "ar" ? "الثقة" : "Confidence"} value={`${signal.confidence}%`} color={c.primary} isRTL={isRTL} />
+              </View>
+            </View>
           </View>
         )}
 
-        <Text style={{ color: c.mutedForeground, fontSize: 9, textAlign: "center", paddingVertical: 4 }}>
-          {t("chart_zoom_hint")}
-        </Text>
+        {/* Trade Reasons Box */}
+        {isActionable && reasons.length > 0 && (
+          <View style={{ paddingHorizontal: 16, paddingTop: 8 }}>
+            <View style={[styles.reasonsBox, { backgroundColor: c.card, borderColor: c.border }]}>
+              <View style={[styles.reasonsHeader, { flexDirection: isRTL ? "row-reverse" : "row", borderBottomColor: c.border }]}>
+                <Feather name="info" size={14} color={c.primary} />
+                <Text style={[styles.reasonsTitle, { color: c.foreground, fontFamily: isRTL ? "Cairo_700Bold" : "Inter_700Bold" }]}>
+                  {language === "ar" ? "أسباب الإشارة" : "Signal Reasons"}
+                </Text>
+              </View>
+              <View style={{ gap: 6 }}>
+                {reasons.map((reason, i) => (
+                  <View key={i} style={[styles.reasonItem, { flexDirection: isRTL ? "row-reverse" : "row" }]}>
+                    <View style={[styles.reasonDot, { backgroundColor: c.primary }]} />
+                    <Text style={[styles.reasonText, { color: c.foreground, fontFamily: isRTL ? "Cairo_400Regular" : "Inter_400Regular", textAlign: isRTL ? "right" : "left" }]}>
+                      {reason}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            </View>
+          </View>
+        )}
 
         {/* Setup Table */}
-        <View style={{ paddingHorizontal: 12, paddingTop: 8 }}>
+        <View style={{ paddingHorizontal: 16, paddingTop: 8 }}>
           <SetupTable signal={signal} decimals={decimals} />
         </View>
 
         {/* Signal Summary */}
-        <View style={{ paddingHorizontal: 12, paddingTop: 8 }}>
+        <View style={{ paddingHorizontal: 16, paddingTop: 8 }}>
           <Card padding={12}>
             <View style={{ flexDirection: isRTL ? "row-reverse" : "row", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
               {signal ? <SignalBadge state={signal.state} size="md" /> : <Text style={{ color: c.mutedForeground }}>—</Text>}
@@ -318,28 +313,6 @@ export default function ChartScreen() {
                 </Text>
               </View>
             </View>
-
-            {/* Order Block info */}
-            {deep && deep.orderBlocks.filter((ob) => !ob.mitigated).length > 0 && (
-              <View style={{ marginTop: 8 }}>
-                <Text style={{ color: c.mutedForeground, fontSize: 9, marginBottom: 4 }}>Order Blocks</Text>
-                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 4 }}>
-                  {deep.orderBlocks.filter((ob) => !ob.mitigated).slice(0, 4).map((ob, i) => (
-                    <View key={i} style={{
-                      paddingHorizontal: 6, paddingVertical: 3, borderRadius: 6,
-                      backgroundColor: ob.type === "bull" ? c.bullish + "22" : c.bearish + "22",
-                      borderWidth: 1, borderColor: ob.type === "bull" ? c.bullish : c.bearish,
-                    }}>
-                      <Text style={{ color: ob.type === "bull" ? c.bullish : c.bearish, fontSize: 9, fontWeight: "700" }}>
-                        {ob.type === "bull" ? "DEMAND" : "SUPPLY"} {ob.sweepOB ? "*" : ""}{ob.strength}★
-                      </Text>
-                    </View>
-                  ))}
-                </View>
-              </View>
-            )}
-
-            {/* Patterns */}
             {deep && deep.patterns.length > 0 && (
               <View style={{ marginTop: 8, flexDirection: "row", flexWrap: "wrap", gap: 4 }}>
                 <Text style={{ color: c.mutedForeground, fontSize: 9, marginRight: 4 }}>{t("an_pattern_label")}:</Text>
@@ -353,16 +326,16 @@ export default function ChartScreen() {
           </Card>
         </View>
 
-        {/* Indicator Verdict Table */}
+        {/* Indicator Verdict */}
         {deep && deep.readings.length > 0 && (
-          <View style={{ paddingHorizontal: 12, paddingTop: 8 }}>
+          <View style={{ paddingHorizontal: 16, paddingTop: 8 }}>
             <IndicatorVerdictTable readings={deep.readings} />
           </View>
         )}
 
         {/* Liquidity Monitor */}
         {deep && deep.liquidity.length > 0 && payload && (
-          <View style={{ paddingHorizontal: 12, paddingTop: 8 }}>
+          <View style={{ paddingHorizontal: 16, paddingTop: 8 }}>
             <LiquidityPanel
               liquidity={deep.liquidity}
               price={livePrice ?? payload.candles[payload.candles.length - 1]?.close ?? 0}
@@ -371,24 +344,9 @@ export default function ChartScreen() {
           </View>
         )}
 
-        {/* Market Sentiment */}
-        <View style={{ paddingHorizontal: 12, paddingTop: 8 }}>
+        {/* Sentiment */}
+        <View style={{ paddingHorizontal: 16, paddingTop: 8 }}>
           <SentimentGauge symbol={symbol} />
-        </View>
-
-        {/* Pattern Detection */}
-        <View style={{ paddingHorizontal: 12, paddingTop: 8 }}>
-          <PatternOverlay symbol={symbol} timeframe={tf} />
-        </View>
-
-        {/* Volume Profile */}
-        <View style={{ paddingHorizontal: 12, paddingTop: 8 }}>
-          <VolumeProfile symbol={symbol} timeframe={tf} />
-        </View>
-
-        {/* Heikin-Ashi */}
-        <View style={{ paddingHorizontal: 12, paddingTop: 8, paddingBottom: 16 }}>
-          <HeikinAshiChart symbol={symbol} timeframe={tf} />
         </View>
       </ScrollView>
 
@@ -397,3 +355,188 @@ export default function ChartScreen() {
     </SafeAreaView>
   );
 }
+
+function ExecCell({ label, value, color, isRTL }: { label: string; value: string; color: string; isRTL: boolean }) {
+  const c = useColors();
+  return (
+    <View style={[styles.execCell, { borderRightColor: c.border, alignItems: isRTL ? "flex-end" : "flex-start" }]}>
+      <Text style={[styles.execLabel, { color: c.mutedForeground, fontFamily: isRTL ? "Cairo_400Regular" : "Inter_400Regular" }]}>{label}</Text>
+      <Text style={[styles.execValue, { color, fontFamily: "Inter_700Bold" }]}>{value}</Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  toolbar: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    alignItems: "center",
+    gap: 6,
+  },
+  symbolBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    borderWidth: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    minWidth: 80,
+  },
+  symbolText: {
+    fontSize: 13,
+  },
+  iconBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 8,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  analyzeBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 8,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+  },
+  analyzeBtnText: {
+    fontSize: 11,
+  },
+  priceBar: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  sourceText: {
+    fontSize: 9,
+    fontFamily: "Inter_500Medium",
+  },
+  priceValue: {
+    fontSize: 16,
+  },
+  changeValue: {
+    fontSize: 11,
+  },
+  badge: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  badgeText: {
+    fontSize: 9,
+    fontFamily: "Inter_700Bold",
+  },
+  lastUpdateText: {
+    fontSize: 9,
+    fontFamily: "Inter_400Regular",
+  },
+  loadingText: {
+    fontSize: 12,
+    marginTop: 8,
+  },
+  expandBtn: {
+    position: "absolute",
+    bottom: 8,
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  zoomHint: {
+    fontSize: 9,
+    textAlign: "center",
+    paddingVertical: 4,
+    fontFamily: "Inter_400Regular",
+  },
+  executionBox: {
+    borderRadius: 12,
+    overflow: "hidden",
+  },
+  executionHeader: {
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  directionBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  directionText: {
+    fontSize: 13,
+  },
+  executionTitle: {
+    fontSize: 14,
+  },
+  rrBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  rrText: {
+    fontSize: 12,
+  },
+  executionGrid: {
+    flexWrap: "wrap",
+    padding: 8,
+  },
+  execCell: {
+    width: "33.33%",
+    paddingHorizontal: 8,
+    paddingVertical: 8,
+  },
+  execLabel: {
+    fontSize: 10,
+    marginBottom: 2,
+  },
+  execValue: {
+    fontSize: 13,
+  },
+  reasonsBox: {
+    borderRadius: 12,
+    borderWidth: 1,
+    overflow: "hidden",
+  },
+  reasonsHeader: {
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    alignItems: "center",
+    gap: 8,
+  },
+  reasonsTitle: {
+    fontSize: 14,
+  },
+  reasonItem: {
+    paddingHorizontal: 14,
+    paddingVertical: 4,
+    alignItems: "flex-start",
+    gap: 8,
+  },
+  reasonDot: {
+    width: 5,
+    height: 5,
+    borderRadius: 3,
+    marginTop: 7,
+    flexShrink: 0,
+  },
+  reasonText: {
+    fontSize: 13,
+    flex: 1,
+    lineHeight: 20,
+  },
+});

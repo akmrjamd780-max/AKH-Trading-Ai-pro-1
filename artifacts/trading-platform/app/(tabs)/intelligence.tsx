@@ -8,6 +8,7 @@ import { Feather } from "@expo/vector-icons";
 import { useColors } from "@/contexts/ThemeContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useTradingMode } from "@/contexts/TradingModeContext";
+import { TopBar } from "@/components/TopBar";
 
 import { analyzeDeep, buildSignalFromDeep, type DeepAnalysis } from "@/lib/analysisEngine";
 import { fetchCandles } from "@/lib/dataProviders";
@@ -316,14 +317,14 @@ export default function IntelligenceScreen() {
 
   return (
     <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: c.background }}>
-      {/* Header */}
+      <TopBar title={isRTL ? "الذكاء التقني" : "Intelligence"} />
+      {/* Toolbar */}
       <View style={{
         paddingHorizontal: 12, paddingVertical: 8,
         flexDirection: isRTL ? "row-reverse" : "row",
         alignItems: "center", gap: 8,
         borderBottomWidth: 1, borderBottomColor: c.border,
       }}>
-        <Text style={{ color: c.foreground, fontFamily: "Inter_700Bold", fontSize: 15 }}>Intelligence</Text>
         <View style={{ flex: 1 }} />
         <Dropdown<MarketSymbol>
           value={symbol} onChange={setSymbol} width={100}

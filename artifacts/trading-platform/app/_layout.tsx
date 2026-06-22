@@ -3,8 +3,14 @@ import {
   Inter_500Medium,
   Inter_600SemiBold,
   Inter_700Bold,
-  useFonts,
+  useFonts as useInterFonts,
 } from "@expo-google-fonts/inter";
+import {
+  Cairo_400Regular,
+  Cairo_500Medium,
+  Cairo_600SemiBold,
+  Cairo_700Bold,
+} from "@expo-google-fonts/cairo";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
@@ -22,6 +28,7 @@ import { JournalProvider } from "@/contexts/JournalContext";
 import { SettingsProvider } from "@/contexts/SettingsContext";
 import { AlertsProvider } from "@/contexts/AlertsContext";
 import { LivePriceProvider } from "@/contexts/LivePriceContext";
+import { DrawerProvider } from "@/contexts/DrawerContext";
 
 SplashScreen.preventAutoHideAsync();
 const queryClient = new QueryClient();
@@ -36,11 +43,15 @@ function RootLayoutNav() {
 }
 
 export default function RootLayout() {
-  const [fontsLoaded, fontError] = useFonts({
+  const [fontsLoaded, fontError] = useInterFonts({
     Inter_400Regular,
     Inter_500Medium,
     Inter_600SemiBold,
     Inter_700Bold,
+    Cairo_400Regular,
+    Cairo_500Medium,
+    Cairo_600SemiBold,
+    Cairo_700Bold,
   });
 
   useEffect(() => {
@@ -61,11 +72,13 @@ export default function RootLayout() {
                     <JournalProvider>
                       <AlertsProvider>
                         <LivePriceProvider>
-                          <GestureHandlerRootView style={{ flex: 1 }}>
-                            <KeyboardProvider>
-                              <RootLayoutNav />
-                            </KeyboardProvider>
-                          </GestureHandlerRootView>
+                          <DrawerProvider>
+                            <GestureHandlerRootView style={{ flex: 1 }}>
+                              <KeyboardProvider>
+                                <RootLayoutNav />
+                              </KeyboardProvider>
+                            </GestureHandlerRootView>
+                          </DrawerProvider>
                         </LivePriceProvider>
                       </AlertsProvider>
                     </JournalProvider>

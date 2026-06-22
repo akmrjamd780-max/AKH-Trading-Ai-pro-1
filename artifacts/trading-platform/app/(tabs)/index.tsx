@@ -1,407 +1,622 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { View, Text, ScrollView, Pressable, Dimensions, ActivityIndicator } from "react-native";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  View, Text, ScrollView, Pressable, Dimensions, ActivityIndicator,
+  TextInput, Animated, StyleSheet,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { Feather } from "@expo/vector-icons";
 
 import { Card } from "@/components/Card";
-import { Section } from "@/components/Section";
-import { Sparkline } from "@/components/Sparkline";
-import { ConfidenceRing } from "@/components/ConfidenceRing";
 import { SignalBadge } from "@/components/SignalBadge";
-import { WatchlistItem } from "@/components/WatchlistItem";
-import { Heatmap } from "@/components/Heatmap";
-import { NewsFeed } from "@/components/NewsFeed";
-import { MultiSymbolComparison } from "@/components/MultiSymbolComparison";
+import { TopBar } from "@/components/TopBar";
 import { useColors } from "@/contexts/ThemeContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useTradingMode } from "@/contexts/TradingModeContext";
 import { useWatchlist } from "@/contexts/WatchlistContext";
-import { useAlerts } from "@/contexts/AlertsContext";
 import { fetchCandles } from "@/lib/dataProviders";
 import { useLivePrices } from "@/contexts/LivePriceContext";
 import { analyzeDeep, buildSignalFromDeep } from "@/lib/analysisEngine";
-import { formatPrice, formatPercent, formatTime } from "@/lib/format";
+import { formatPrice, formatPercent } from "@/lib/format";
 import { ALL_SYMBOLS, symbolMeta } from "@/lib/symbols";
 import { generateSignalsFor } from "@/lib/strategy";
-import type { MarketSymbol, Signal, SymbolCategory } from "@/lib/types";
+import { MOCK_NEWS } from "@/app/(tabs)/news";
+import type { MarketSymbol, Signal, Timeframe, TradingMode } from "@/lib/types";
 
-const CATS: { id: SymbolCategory | "all"; key: string }[] = [
-  { id: "all", key: "all" },
-  { id: "metals", key: "cat_metals" },
-  { id: "fx", key: "cat_fx" },
-  { id: "crypto", key: "cat_crypto" },
-  { id: "indices", key: "cat_indices" },
-  { id: "energy", key: "cat_energy" },
+const TF_OPTIONS: Timeframe[] = ["M5", "M15", "M30", "H1", "H4", "D1", "W1"];
+const MODE_OPTIONS: { id: TradingMode; ar: string; en: string }[] = [
+  { id: "Scalp Fast", ar: "سكالبينج سريع", en: "Scalp Fast" },
+  { id: "Balanced", ar: "متوازن", en: "Balanced" },
+  { id: "Institutional", ar: "مؤسسي", en: "Institutional" },
+  { id: "Swing", ar: "سوينج", en: "Swing" },
+  { id: "Day", ar: "يومي", en: "Day" },
+  { id: "Medium", ar: "متوسط", en: "Medium" },
+  { id: "Long", ar: "طويل", en: "Long" },
 ];
 
 const SIGNAL_REFRESH_MS = 90_000;
 
-export default function MarketsScreen() {
+function getSessionStatus(useLocal: boolean): { name: string; nameAr: string; start: number; end: number; open: boolean; time: string }[] {
+  const now = new Date();
+  const utcH = now.getUTCHours() + now.getUTCMinutes() / 60;
+  const localH = now.getHours() + now.getMinutes() / 60;
+  const h = useLocal ? localH : utcH;
+
+  const sessions = [
+    { name: "Sydney", nameAr: "سيدني", start: 22, end: 7 },
+    { name: "Tokyo", nameAr: "طوكيو", start: 0, end: 9 },
+    { name: "London", nameAr: "لندن", start: 8, end: 17 },
+    { name: "New York", nameAr: "نيويورك", start: 13, end: 22 },
+  ];
+
+  return sessions.map((s) => {
+    const open = s.start > s.end
+      ? h >= s.start || h < s.end
+      : h >= s.start && h < s.end;
+    const fmt = (v: number) => `${Math.floor(v).toString().padStart(2, "0")}:00`;
+    return {
+      ...s,
+      open,
+      time: `${fmt(s.start)}–${fmt(s.end)}`,
+    };
+  });
+}
+
+function SignalPulse({ signal, size = 14 }: { signal: Signal | null; size?: number }) {
   const c = useColors();
-  const { t, isRTL } = useLanguage();
-  const { mode } = useTradingMode();
+  const anim = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    if (!signal || !["BUY", "SELL"].includes(signal.state)) return;
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(anim, { toValue: 0.3, duration: 800, useNativeDriver: true }),
+        Animated.timing(anim, { toValue: 1, duration: 800, useNativeDriver: true }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [signal?.state]);
+
+  if (!signal) {
+    return <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: c.mutedForeground + "40" }} />;
+  }
+
+  const fillPct = signal.confidence / 100;
+  const color = signal.state === "BUY" ? c.bullish
+    : signal.state === "SELL" ? c.bearish
+    : c.mutedForeground;
+
+  return (
+    <Animated.View style={{ opacity: ["BUY", "SELL"].includes(signal.state) ? anim : 1 }}>
+      <View style={{
+        width: size, height: size, borderRadius: size / 2,
+        backgroundColor: color + "30",
+        alignItems: "center", justifyContent: "center",
+        borderWidth: 1.5, borderColor: color,
+      }}>
+        <View style={{
+          width: size * fillPct, height: size * fillPct,
+          borderRadius: size / 2,
+          backgroundColor: color,
+        }} />
+      </View>
+    </Animated.View>
+  );
+}
+
+export default function HomeScreen() {
+  const c = useColors();
+  const { t, isRTL, language } = useLanguage();
+  const { mode, setMode } = useTradingMode();
   const { watchlist } = useWatchlist();
-  const { alerts } = useAlerts();
   const router = useRouter();
-  const [cat, setCat] = useState<SymbolCategory | "all">("all");
+  const { quotes, isLoaded: quotesLoaded } = useLivePrices();
 
-  // Live quotes from unified global context — updated every 5s across all screens
-  const { quotes, isLoaded: quotesLoaded, lastUpdated: quotesUpdatedAt } = useLivePrices();
+  const [tf, setTf] = useState<Timeframe>("H1");
+  const [showTfDropdown, setShowTfDropdown] = useState(false);
+  const [showModeDropdown, setShowModeDropdown] = useState(false);
+  const [useLocalTime, setUseLocalTime] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
 
-  // Top signals (generated once, refresh periodically)
-  const [topSignals, setTopSignals] = useState<Signal[]>([]);
+  const [symbolSignals, setSymbolSignals] = useState<Map<MarketSymbol, Signal>>(new Map());
+  const [loading, setLoading] = useState(true);
 
-  const loadTopSignals = useCallback(async () => {
+  const loadSignals = useCallback(async () => {
+    setLoading(true);
     try {
       const results = await Promise.allSettled(
-        ALL_SYMBOLS.slice(0, 8).map(async (sym) => {
-          const data = await fetchCandles(sym, "H1");
-          const deep = analyzeDeep({ symbol: sym, tf: "H1", mode, candles: data.candles });
-          return buildSignalFromDeep({ symbol: sym, tf: "H1", mode, deep });
+        ALL_SYMBOLS.map(async (sym) => {
+          const data = await fetchCandles(sym, tf);
+          const deep = analyzeDeep({ symbol: sym, tf, mode, candles: data.candles });
+          const sig = buildSignalFromDeep({ symbol: sym, tf, mode, deep });
+          return { sym, sig };
         })
       );
-      const sigs = results
-        .filter((r): r is PromiseFulfilledResult<Signal> => r.status === "fulfilled")
-        .map((r) => r.value)
-        .sort((a, b) => {
-          const rank = (s: Signal) => ["BUY", "SELL"].includes(s.state) ? 0 : 1;
-          return rank(a) - rank(b) || b.confidence - a.confidence;
-        });
-      if (sigs.length > 0) setTopSignals(sigs);
+      const map = new Map<MarketSymbol, Signal>();
+      results.forEach((r) => {
+        if (r.status === "fulfilled") map.set(r.value.sym, r.value.sig);
+      });
+      if (map.size === 0) {
+        const fallback = generateSignalsFor(ALL_SYMBOLS, tf, mode);
+        fallback.forEach((s) => map.set(s.symbol as MarketSymbol, s));
+      }
+      setSymbolSignals(map);
     } catch {
-      // fallback to fast sync method
-      const fallback = generateSignalsFor(ALL_SYMBOLS, "H1", mode).slice(0, 5);
-      setTopSignals(fallback);
+      const fallback = generateSignalsFor(ALL_SYMBOLS, tf, mode);
+      const map = new Map<MarketSymbol, Signal>();
+      fallback.forEach((s) => map.set(s.symbol as MarketSymbol, s));
+      setSymbolSignals(map);
+    } finally {
+      setLoading(false);
     }
-  }, [mode]);
+  }, [tf, mode]);
+
+  useEffect(() => { loadSignals(); }, [tf, mode]);
 
   useEffect(() => {
-    loadTopSignals();
-  }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
+    const timer = setInterval(loadSignals, SIGNAL_REFRESH_MS);
+    return () => clearInterval(timer);
+  }, [loadSignals]);
 
-  useEffect(() => {
-    const t = setInterval(loadTopSignals, SIGNAL_REFRESH_MS);
-    return () => clearInterval(t);
-  }, [loadTopSignals]);
+  const sessions = useMemo(() => getSessionStatus(useLocalTime), [useLocalTime]);
 
-  // Build movers from live quotes — top 6 by abs(changePct)
-  const movers = useMemo(() => {
-    if (quotes.size === 0) return [];
-    return ALL_SYMBOLS
-      .map((s) => {
-        const q = quotes.get(s);
-        return { s, change: q?.changePct ?? 0, last: q?.price ?? 0 };
-      })
-      .filter((m) => m.last > 0)
-      .sort((a, b) => Math.abs(b.change) - Math.abs(a.change))
-      .slice(0, 6);
-  }, [quotes]);
+  const displaySymbols = useMemo(() => {
+    const src = watchlist.length > 0 ? watchlist : ALL_SYMBOLS;
+    if (!searchQuery.trim()) return src;
+    return src.filter((s) => s.toLowerCase().includes(searchQuery.toLowerCase()));
+  }, [watchlist, searchQuery]);
 
-  const filteredWatch = useMemo(() => {
-    if (cat === "all") return watchlist;
-    return watchlist.filter((s) => symbolMeta(s).category === cat);
-  }, [watchlist, cat]);
-
-  const sessions = sessionStatus();
-  const top = topSignals[0];
   const W = Dimensions.get("window").width;
+  const cardW = (W - 16 * 2 - 8) / 2;
+
+  const currentModeName = useMemo(() => {
+    const found = MODE_OPTIONS.find((m) => m.id === mode);
+    return found ? (language === "ar" ? found.ar : found.en) : mode;
+  }, [mode, language]);
 
   return (
     <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: c.background }}>
-      <View style={{
-        paddingHorizontal: 16, paddingVertical: 10,
-        flexDirection: isRTL ? "row-reverse" : "row",
-        alignItems: "center", justifyContent: "space-between",
-      }}>
-        <View>
-          <Text style={{ color: c.mutedForeground, fontSize: 11 }}>{t("appName")}</Text>
-          <Text style={{ color: c.foreground, fontFamily: "Inter_700Bold", fontSize: 22 }}>
-            {t("markets_hero_title")}
-          </Text>
-        </View>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-          {/* Live dot */}
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-            <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: quotesLoaded ? c.bullish : c.mutedForeground }} />
-            <Text style={{ color: c.mutedForeground, fontSize: 9 }}>
-              {quotesLoaded ? "LIVE" : "Loading..."}
-            </Text>
+      <TopBar
+        showSearch
+        onSearch={(q) => setSearchQuery(q)}
+      />
+
+      <ScrollView
+        contentContainerStyle={{ paddingBottom: 120 }}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Dropdowns Row */}
+        <View style={[styles.dropdownRow, { flexDirection: isRTL ? "row-reverse" : "row", borderBottomColor: c.border }]}>
+          <View style={{ flex: 1 }}>
+            <Pressable
+              onPress={() => { setShowTfDropdown((v) => !v); setShowModeDropdown(false); }}
+              style={[styles.dropdown, { backgroundColor: c.card, borderColor: c.border, flexDirection: isRTL ? "row-reverse" : "row" }]}
+            >
+              <Feather name="clock" size={13} color={c.primary} />
+              <Text style={[styles.dropdownValue, { color: c.foreground, fontFamily: isRTL ? "Cairo_600SemiBold" : "Inter_600SemiBold" }]}>
+                {tf}
+              </Text>
+              <Feather name={showTfDropdown ? "chevron-up" : "chevron-down"} size={13} color={c.mutedForeground} style={{ marginLeft: "auto" }} />
+            </Pressable>
+            {showTfDropdown && (
+              <View style={[styles.dropdownMenu, { backgroundColor: c.card, borderColor: c.border }]}>
+                {TF_OPTIONS.map((opt) => (
+                  <Pressable
+                    key={opt}
+                    onPress={() => { setTf(opt); setShowTfDropdown(false); }}
+                    style={[styles.dropdownItem, { backgroundColor: tf === opt ? c.primary + "18" : "transparent" }]}
+                  >
+                    <Text style={[styles.dropdownItemText, { color: tf === opt ? c.primary : c.foreground, fontFamily: "Inter_600SemiBold" }]}>{opt}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            )}
           </View>
-          <Pressable
-            onPress={() => router.push("/(tabs)/alerts")}
-            style={{
-              width: 38, height: 38, borderRadius: 12,
-              backgroundColor: c.card, borderWidth: 1, borderColor: c.border,
-              alignItems: "center", justifyContent: "center",
-            }}
-          >
-            <Feather name="bell" size={18} color={c.foreground} />
-            {alerts.filter((a) => a.active).length > 0 ? (
-              <View style={{
-                position: "absolute", top: -2, right: -2,
-                backgroundColor: c.primary,
-                width: 16, height: 16, borderRadius: 8,
-                alignItems: "center", justifyContent: "center",
-              }}>
-                <Text style={{ color: c.primaryForeground, fontSize: 9, fontFamily: "Inter_700Bold" }}>
-                  {alerts.filter((a) => a.active).length}
+
+          <View style={{ flex: 1 }}>
+            <Pressable
+              onPress={() => { setShowModeDropdown((v) => !v); setShowTfDropdown(false); }}
+              style={[styles.dropdown, { backgroundColor: c.card, borderColor: c.border, flexDirection: isRTL ? "row-reverse" : "row" }]}
+            >
+              <Feather name="zap" size={13} color={c.primary} />
+              <Text style={[styles.dropdownValue, { color: c.foreground, fontFamily: isRTL ? "Cairo_600SemiBold" : "Inter_600SemiBold" }]} numberOfLines={1}>
+                {currentModeName}
+              </Text>
+              <Feather name={showModeDropdown ? "chevron-up" : "chevron-down"} size={13} color={c.mutedForeground} style={{ marginLeft: "auto" }} />
+            </Pressable>
+            {showModeDropdown && (
+              <View style={[styles.dropdownMenu, { backgroundColor: c.card, borderColor: c.border, right: 0, left: undefined }]}>
+                {MODE_OPTIONS.map((opt) => (
+                  <Pressable
+                    key={opt.id}
+                    onPress={() => { setMode(opt.id); setShowModeDropdown(false); }}
+                    style={[styles.dropdownItem, { backgroundColor: mode === opt.id ? c.primary + "18" : "transparent" }]}
+                  >
+                    <Text style={[styles.dropdownItemText, { color: mode === opt.id ? c.primary : c.foreground, fontFamily: isRTL ? "Cairo_500Medium" : "Inter_500Medium" }]}>
+                      {language === "ar" ? opt.ar : opt.en}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            )}
+          </View>
+        </View>
+
+        {/* Trading Sessions Strip */}
+        <View style={[styles.sessionsContainer, { backgroundColor: c.card, borderBottomColor: c.border }]}>
+          <View style={[styles.sessionsHeader, { flexDirection: isRTL ? "row-reverse" : "row" }]}>
+            <Text style={[styles.sessionsTitle, { color: c.foreground, fontFamily: isRTL ? "Cairo_700Bold" : "Inter_700Bold" }]}>
+              {language === "ar" ? "جلسات التداول" : "Trading Sessions"}
+            </Text>
+            <Pressable
+              onPress={() => setUseLocalTime((v) => !v)}
+              style={[styles.timeToggle, { backgroundColor: c.primary + "18", borderColor: c.primary + "40" }]}
+            >
+              <Feather name="globe" size={11} color={c.primary} />
+              <Text style={[styles.timeToggleText, { color: c.primary, fontFamily: isRTL ? "Cairo_600SemiBold" : "Inter_600SemiBold" }]}>
+                {useLocalTime ? (language === "ar" ? "محلي" : "Local") : "UTC"}
+              </Text>
+            </Pressable>
+          </View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 8, paddingBottom: 12, flexDirection: isRTL ? "row-reverse" : "row" }}>
+            {sessions.map((s) => (
+              <View key={s.name} style={[styles.sessionCard, { backgroundColor: s.open ? c.bullish + "14" : c.muted, borderColor: s.open ? c.bullish + "40" : c.border }]}>
+                <View style={[styles.sessionDot, { backgroundColor: s.open ? c.bullish : c.mutedForeground }]} />
+                <Text style={[styles.sessionName, { color: c.foreground, fontFamily: isRTL ? "Cairo_600SemiBold" : "Inter_600SemiBold" }]}>
+                  {isRTL ? s.nameAr : s.name}
+                </Text>
+                <Text style={[styles.sessionTime, { color: c.mutedForeground }]}>
+                  {s.time}
+                </Text>
+                <Text style={[styles.sessionStatus, { color: s.open ? c.bullish : c.mutedForeground, fontFamily: isRTL ? "Cairo_600SemiBold" : "Inter_600SemiBold" }]}>
+                  {s.open ? (language === "ar" ? "مفتوحة" : "Open") : (language === "ar" ? "مغلقة" : "Closed")}
                 </Text>
               </View>
-            ) : null}
-          </Pressable>
+            ))}
+          </ScrollView>
         </View>
-      </View>
 
-      <ScrollView contentContainerStyle={{ paddingBottom: 120 }}>
-        {/* Hero top signal */}
-        {top && (
-          <Pressable
-            onPress={() => router.push(`/signal/${encodeURIComponent(top.id)}`)}
-            style={{ paddingHorizontal: 16, marginBottom: 16 }}
-          >
-            <Card padding={16} style={{ borderColor: c.primary + "55" }}>
-              <View style={{ flexDirection: isRTL ? "row-reverse" : "row", alignItems: "center" }}>
-                <ConfidenceRing value={top.confidence} size={64} stroke={6} />
-                <View style={{ flex: 1, marginHorizontal: 14 }}>
-                  <View style={{
-                    flexDirection: isRTL ? "row-reverse" : "row",
-                    alignItems: "center", gap: 8, marginBottom: 4,
-                  }}>
-                    <SignalBadge state={top.state} />
-                    <Text style={{ color: c.mutedForeground, fontSize: 11 }}>
-                      {top.timeframe} • {top.mode}
-                    </Text>
-                  </View>
-                  <Text style={{ color: c.foreground, fontFamily: "Inter_700Bold", fontSize: 18 }}>
-                    {top.symbol}
-                  </Text>
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginTop: 2 }}>
-                    <Text style={{ color: c.mutedForeground, fontSize: 11 }}>
-                      {t("entry")} {formatPrice(top.symbol, quotes.get(top.symbol)?.price ?? top.entry)}
-                    </Text>
-                    <Text style={{ color: c.primary, fontSize: 11, fontWeight: "700" }}>
-                      R/R 1:{top.rr.toFixed(1)}
-                    </Text>
-                  </View>
-                </View>
-                {(() => {
-                  const q = quotes.get(top.symbol);
-                  return (
-                    <View style={{ alignItems: "flex-end", gap: 4 }}>
-                      {q && (
-                        <>
-                          <Text style={{ color: c.foreground, fontFamily: "Inter_700Bold", fontSize: 14 }}>
-                            {formatPrice(top.symbol, q.price)}
-                          </Text>
-                          <Text style={{ color: q.changePct >= 0 ? c.bullish : c.bearish, fontSize: 11, fontWeight: "700" }}>
-                            {q.changePct >= 0 ? "+" : ""}{q.changePct.toFixed(2)}%
-                          </Text>
-                        </>
-                      )}
-                    </View>
-                  );
-                })()}
-              </View>
-            </Card>
-          </Pressable>
-        )}
-
-        {/* Sessions */}
-        <Section title={t("markets_sessions")}>
-          <View style={{ paddingHorizontal: 16 }}>
-            <Card padding={12}>
-              <View style={{ flexDirection: isRTL ? "row-reverse" : "row", justifyContent: "space-around" }}>
-                {(["session_asia", "session_london", "session_newyork"] as const).map((k, i) => {
-                  const open = sessions[i];
-                  return (
-                    <View key={k} style={{ alignItems: "center" }}>
-                      <View style={{
-                        width: 8, height: 8, borderRadius: 4,
-                        backgroundColor: open ? c.bullish : c.mutedForeground,
-                        marginBottom: 4,
-                      }} />
-                      <Text style={{ color: c.foreground, fontSize: 12, fontFamily: "Inter_600SemiBold" }}>{t(k)}</Text>
-                      <Text style={{ color: open ? c.bullish : c.mutedForeground, fontSize: 10, marginTop: 2 }}>
-                        {open ? t("session_open") : t("session_closed")}
-                      </Text>
-                    </View>
-                  );
-                })}
-              </View>
-            </Card>
+        {/* News Ticker */}
+        <View style={[styles.tickerContainer, { backgroundColor: c.card, borderBottomColor: c.border }]}>
+          <View style={[styles.tickerLabel, { backgroundColor: c.bearish, flexDirection: isRTL ? "row-reverse" : "row" }]}>
+            <Feather name="radio" size={11} color="#fff" />
+            <Text style={[styles.tickerLabelText, { color: "#fff" }]}>
+              {language === "ar" ? "أخبار" : "NEWS"}
+            </Text>
           </View>
-        </Section>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 8, gap: 0, flexDirection: isRTL ? "row-reverse" : "row" }}>
+            {MOCK_NEWS.slice(0, 5).map((item, i) => (
+              <View key={item.id} style={[styles.tickerItem, { flexDirection: isRTL ? "row-reverse" : "row" }]}>
+                {i > 0 && <View style={[styles.tickerDivider, { backgroundColor: c.border }]} />}
+                <Text style={[styles.tickerText, { color: c.foreground, fontFamily: isRTL ? "Cairo_500Medium" : "Inter_500Medium" }]} numberOfLines={1}>
+                  {language === "ar" ? item.titleAr : item.titleEn}
+                </Text>
+                {item.symbol && (
+                  <Text style={[styles.tickerSymbol, { color: c.primary }]}>{item.symbol}</Text>
+                )}
+              </View>
+            ))}
+          </ScrollView>
+        </View>
 
-        {/* Top signals carousel */}
-        <Section
-          title={t("markets_top_signals")}
-          action={{ label: t("all"), onPress: () => router.push("/(tabs)/signals") }}
-        >
-          {topSignals.length === 0 ? (
-            <View style={{ paddingHorizontal: 16, paddingVertical: 16, alignItems: "center" }}>
-              <ActivityIndicator color={c.primary} />
+        {/* Symbol Grid */}
+        <View style={{ paddingHorizontal: 16, paddingTop: 16 }}>
+          <View style={[styles.gridHeader, { flexDirection: isRTL ? "row-reverse" : "row" }]}>
+            <Text style={[styles.gridTitle, { color: c.foreground, fontFamily: isRTL ? "Cairo_700Bold" : "Inter_700Bold" }]}>
+              {language === "ar" ? "الرموز والإشارات" : "Symbols & Signals"}
+            </Text>
+            {loading && <ActivityIndicator color={c.primary} size="small" />}
+            {!loading && (
+              <Pressable onPress={loadSignals} style={({ pressed }) => [styles.refreshBtn, { opacity: pressed ? 0.6 : 1 }]}>
+                <Feather name="refresh-cw" size={14} color={c.mutedForeground} />
+              </Pressable>
+            )}
+          </View>
+
+          {displaySymbols.length === 0 ? (
+            <View style={styles.emptyState}>
+              <Text style={[styles.emptyText, { color: c.mutedForeground, fontFamily: isRTL ? "Cairo_400Regular" : "Inter_400Regular" }]}>
+                {language === "ar" ? "لا توجد رموز مطابقة" : "No matching symbols"}
+              </Text>
             </View>
           ) : (
-            <ScrollView
-              horizontal showsHorizontalScrollIndicator={false}
-              contentContainerStyle={{ paddingHorizontal: 12, gap: 10, flexDirection: isRTL ? "row-reverse" : "row" }}
-            >
-              {topSignals.slice(0, 5).map((s) => {
-                const q = quotes.get(s.symbol);
+            <View style={styles.grid}>
+              {displaySymbols.map((sym) => {
+                const q = quotes.get(sym as MarketSymbol);
+                const sig = symbolSignals.get(sym as MarketSymbol);
+                const meta = symbolMeta(sym as MarketSymbol);
+                const changePct = q?.changePct ?? 0;
+
                 return (
                   <Pressable
-                    key={s.id}
-                    onPress={() => router.push(`/signal/${encodeURIComponent(s.id)}`)}
-                    style={{ width: W * 0.65 }}
+                    key={sym}
+                    onPress={() => router.push({ pathname: "/(tabs)/chart", params: { symbol: sym } })}
+                    style={({ pressed }) => [{ opacity: pressed ? 0.8 : 1, width: cardW }]}
                   >
-                    <Card padding={12}>
-                      <View style={{
-                        flexDirection: isRTL ? "row-reverse" : "row",
-                        alignItems: "center", justifyContent: "space-between", marginBottom: 6,
-                      }}>
-                        <Text style={{ color: c.foreground, fontFamily: "Inter_700Bold", fontSize: 14 }}>{s.symbol}</Text>
-                        <SignalBadge state={s.state} />
+                    <Card
+                      padding={12}
+                      style={{
+                        borderWidth: 1,
+                        borderColor: sig && sig.state === "BUY"
+                          ? c.bullish + "40"
+                          : sig && sig.state === "SELL"
+                          ? c.bearish + "40"
+                          : c.border,
+                      }}
+                    >
+                      {/* Header row: symbol + pulse */}
+                      <View style={[styles.cardHeader, { flexDirection: isRTL ? "row-reverse" : "row" }]}>
+                        <View style={{ flex: 1 }}>
+                          <Text style={[styles.symbolName, { color: c.foreground, fontFamily: "Inter_700Bold" }]}>
+                            {sym}
+                          </Text>
+                          <Text style={[styles.categoryText, { color: c.mutedForeground }]}>
+                            {meta.category.toUpperCase()}
+                          </Text>
+                        </View>
+                        <SignalPulse signal={sig ?? null} size={16} />
                       </View>
-                      <View style={{ flexDirection: isRTL ? "row-reverse" : "row", alignItems: "center", justifyContent: "space-between" }}>
-                        <View>
-                          <Text style={{ color: c.mutedForeground, fontSize: 10 }}>
-                            {s.timeframe} · {t("rr")} 1:{s.rr.toFixed(1)}
+
+                      {/* Price & Change */}
+                      <View style={[styles.priceRow, { flexDirection: isRTL ? "row-reverse" : "row" }]}>
+                        <Text style={[styles.priceText, { color: c.foreground, fontFamily: "Inter_700Bold" }]}>
+                          {q ? formatPrice(sym as MarketSymbol, q.price) : "—"}
+                        </Text>
+                        {q && (
+                          <Text style={[styles.changeText, { color: changePct >= 0 ? c.bullish : c.bearish, fontFamily: "Inter_600SemiBold" }]}>
+                            {changePct >= 0 ? "+" : ""}{changePct.toFixed(2)}%
                           </Text>
-                          <Text style={{ color: c.foreground, fontSize: 12, marginTop: 2, fontFamily: "Inter_500Medium" }}>
-                            {t("entry")}: {formatPrice(s.symbol, q?.price ?? s.entry)}
-                          </Text>
-                          {q && (
-                            <Text style={{ color: q.changePct >= 0 ? c.bullish : c.bearish, fontSize: 10, marginTop: 1, fontWeight: "700" }}>
-                              {q.changePct >= 0 ? "+" : ""}{q.changePct.toFixed(2)}%
+                        )}
+                      </View>
+
+                      {/* Signal badge */}
+                      {sig && (
+                        <View style={[{ marginTop: 6, flexDirection: isRTL ? "row-reverse" : "row", alignItems: "center", gap: 6 }]}>
+                          <SignalBadge state={sig.state} />
+                          {sig.confidence > 0 && (
+                            <Text style={[styles.confText, { color: c.mutedForeground }]}>
+                              {sig.confidence}%
                             </Text>
                           )}
                         </View>
-                        <ConfidenceRing value={s.confidence} size={42} stroke={4} />
-                      </View>
+                      )}
+
+                      {/* Signal levels */}
+                      {sig && ["BUY", "SELL"].includes(sig.state) && (
+                        <View style={[styles.levelsContainer, { borderTopColor: c.border }]}>
+                          <LevelRow label={language === "ar" ? "دخول" : "Entry"} value={formatPrice(sym as MarketSymbol, sig.entry)} color={c.foreground} isRTL={isRTL} />
+                          <LevelRow label={isRTL ? "وقف" : "SL"} value={formatPrice(sym as MarketSymbol, sig.sl)} color={c.bearish} isRTL={isRTL} />
+                          <LevelRow label="TP1" value={formatPrice(sym as MarketSymbol, sig.tp1)} color={c.bullish} isRTL={isRTL} />
+                          {sig.tp2 > 0 && <LevelRow label="TP2" value={formatPrice(sym as MarketSymbol, sig.tp2)} color={c.bullish} isRTL={isRTL} />}
+                          {sig.tp3 > 0 && <LevelRow label="TP3" value={formatPrice(sym as MarketSymbol, sig.tp3)} color={c.bullish} isRTL={isRTL} />}
+                        </View>
+                      )}
                     </Card>
                   </Pressable>
                 );
               })}
-            </ScrollView>
-          )}
-        </Section>
-
-        {/* Top movers — real data */}
-        <Section title={t("markets_movers")}>
-          {movers.length === 0 ? (
-            <View style={{ paddingHorizontal: 16, paddingVertical: 20, alignItems: "center" }}>
-              <ActivityIndicator color={c.primary} />
-              <Text style={{ color: c.mutedForeground, fontSize: 11, marginTop: 8 }}>Loading live prices...</Text>
             </View>
-          ) : (
-            <ScrollView
-              horizontal showsHorizontalScrollIndicator={false}
-              contentContainerStyle={{ paddingHorizontal: 12, gap: 8, flexDirection: isRTL ? "row-reverse" : "row" }}
-            >
-              {movers.map((m) => (
-                <Pressable
-                  key={m.s}
-                  onPress={() => router.push({ pathname: "/(tabs)/chart", params: { symbol: m.s } })}
-                  style={{ width: 140 }}
-                >
-                  <Card padding={10} style={{ borderLeftWidth: 3, borderLeftColor: m.change >= 0 ? c.bullish : c.bearish }}>
-                    <Text style={{ color: c.foreground, fontFamily: "Inter_700Bold", fontSize: 13 }}>{m.s}</Text>
-                    <Text style={{ color: c.foreground, fontSize: 12, marginTop: 4, fontFamily: "Inter_600SemiBold" }}>
-                      {formatPrice(m.s, m.last)}
-                    </Text>
-                    <Text style={{
-                      color: m.change >= 0 ? c.bullish : c.bearish,
-                      fontSize: 11, fontFamily: "Inter_700Bold", marginTop: 2,
-                    }}>
-                      {m.change >= 0 ? "+" : ""}{m.change.toFixed(2)}%
-                    </Text>
-                  </Card>
-                </Pressable>
-              ))}
-            </ScrollView>
           )}
-        </Section>
-
-        {/* Market Heatmap */}
-        <Section title={t("heatmap_title")}>
-          <View style={{ paddingHorizontal: 16 }}>
-            <Heatmap onSelectSymbol={(s) => router.push({ pathname: "/(tabs)/chart", params: { symbol: s } })} />
-          </View>
-        </Section>
-
-        {/* Watchlist */}
-        <Section title={t("markets_watchlist")}>
-          <ScrollView
-            horizontal showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ paddingHorizontal: 12, gap: 6, marginBottom: 6, flexDirection: isRTL ? "row-reverse" : "row" }}
-          >
-            {CATS.map((cc) => {
-              const active = cat === cc.id;
-              return (
-                <Pressable
-                  key={cc.id}
-                  onPress={() => setCat(cc.id as any)}
-                  style={{
-                    paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999,
-                    backgroundColor: active ? c.primary : c.card,
-                    borderWidth: 1, borderColor: active ? c.primary : c.border,
-                  }}
-                >
-                  <Text style={{ color: active ? c.primaryForeground : c.foreground, fontSize: 11, fontFamily: "Inter_600SemiBold" }}>
-                    {t(cc.key as any)}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-          <View style={{ paddingHorizontal: 16 }}>
-            <Card padding={0}>
-              {filteredWatch.length === 0 ? (
-                <View style={{ padding: 24, alignItems: "center" }}>
-                  <Text style={{ color: c.mutedForeground, fontSize: 12 }}>{t("none")}</Text>
-                </View>
-              ) : (
-                filteredWatch.map((s, i) => {
-                  const q = quotes.get(s);
-                  return (
-                    <View key={s} style={{ borderBottomWidth: i === filteredWatch.length - 1 ? 0 : 1, borderBottomColor: c.border }}>
-                      <WatchlistItem
-                        symbol={s as MarketSymbol}
-                        livePrice={q?.price}
-                        liveChangePct={q?.changePct}
-                        onPress={() => router.push({ pathname: "/(tabs)/chart", params: { symbol: s } })}
-                      />
-                    </View>
-                  );
-                })
-              )}
-            </Card>
-            <Text style={{ color: c.mutedForeground, fontSize: 10, textAlign: "center", marginTop: 8 }}>
-              {quotesUpdatedAt ? `${t("last_update")}: ${new Date(quotesUpdatedAt).toLocaleTimeString(undefined, { hour12: false })}` : t("chart_analyzing") + "..."}
-            </Text>
-          </View>
-        </Section>
-
-        {/* Multi-Symbol Comparison */}
-        <Section title={t("multi_comparison") ?? "Multi-Symbol Comparison"}>
-          <View style={{ paddingHorizontal: 16 }}>
-            <MultiSymbolComparison />
-          </View>
-        </Section>
-
-        {/* News Feed */}
-        <Section title={t("news_feed") ?? "Market News"}>
-          <View style={{ paddingHorizontal: 16 }}>
-            <NewsFeed />
-          </View>
-        </Section>
+        </View>
       </ScrollView>
+
+      {/* Overlay for dropdowns */}
+      {(showTfDropdown || showModeDropdown) && (
+        <Pressable
+          style={[StyleSheet.absoluteFill, { zIndex: 90 }]}
+          onPress={() => { setShowTfDropdown(false); setShowModeDropdown(false); }}
+        />
+      )}
     </SafeAreaView>
   );
 }
 
-function sessionStatus(): boolean[] {
-  const h = new Date().getUTCHours();
-  return [h >= 0 && h < 8, h >= 7 && h < 16, h >= 12 && h < 21];
+function LevelRow({ label, value, color, isRTL }: { label: string; value: string; color: string; isRTL: boolean }) {
+  return (
+    <View style={[styles.levelRow, { flexDirection: isRTL ? "row-reverse" : "row" }]}>
+      <Text style={[styles.levelLabel, { color: "#94A3B8" }]}>{label}</Text>
+      <Text style={[styles.levelValue, { color, fontFamily: "Inter_600SemiBold" }]}>{value}</Text>
+    </View>
+  );
 }
+
+const styles = StyleSheet.create({
+  dropdownRow: {
+    flexDirection: "row",
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    gap: 8,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    zIndex: 100,
+  },
+  dropdown: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 10,
+    borderWidth: 1,
+    gap: 6,
+  },
+  dropdownValue: {
+    fontSize: 13,
+    flex: 1,
+  },
+  dropdownMenu: {
+    position: "absolute",
+    top: "100%",
+    left: 0,
+    right: 0,
+    marginTop: 4,
+    borderRadius: 10,
+    borderWidth: 1,
+    zIndex: 200,
+    elevation: 10,
+    overflow: "hidden",
+  },
+  dropdownItem: {
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  dropdownItemText: {
+    fontSize: 13,
+  },
+  sessionsContainer: {
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingTop: 12,
+  },
+  sessionsHeader: {
+    paddingHorizontal: 16,
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 10,
+  },
+  sessionsTitle: {
+    fontSize: 14,
+  },
+  timeToggle: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  timeToggleText: {
+    fontSize: 11,
+  },
+  sessionCard: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: "center",
+    gap: 3,
+    minWidth: 90,
+  },
+  sessionDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+  },
+  sessionName: {
+    fontSize: 12,
+    textAlign: "center",
+  },
+  sessionTime: {
+    fontSize: 10,
+    fontFamily: "Inter_400Regular",
+    textAlign: "center",
+  },
+  sessionStatus: {
+    fontSize: 10,
+  },
+  tickerContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    height: 40,
+    overflow: "hidden",
+  },
+  tickerLabel: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    height: "100%",
+  },
+  tickerLabelText: {
+    fontSize: 10,
+    fontFamily: "Inter_700Bold",
+  },
+  tickerItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 8,
+  },
+  tickerDivider: {
+    width: 1,
+    height: 14,
+    marginRight: 8,
+  },
+  tickerText: {
+    fontSize: 12,
+    maxWidth: 200,
+  },
+  tickerSymbol: {
+    fontSize: 10,
+    fontFamily: "Inter_700Bold",
+  },
+  gridHeader: {
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 12,
+  },
+  gridTitle: {
+    fontSize: 16,
+  },
+  refreshBtn: {
+    padding: 4,
+  },
+  grid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    justifyContent: "space-between",
+  },
+  emptyState: {
+    paddingVertical: 40,
+    alignItems: "center",
+  },
+  emptyText: {
+    fontSize: 14,
+  },
+  cardHeader: {
+    justifyContent: "space-between",
+    alignItems: "flex-start",
+    marginBottom: 6,
+  },
+  symbolName: {
+    fontSize: 14,
+  },
+  categoryText: {
+    fontSize: 9,
+    fontFamily: "Inter_500Medium",
+    marginTop: 1,
+  },
+  priceRow: {
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  priceText: {
+    fontSize: 13,
+  },
+  changeText: {
+    fontSize: 11,
+  },
+  confText: {
+    fontSize: 10,
+    fontFamily: "Inter_400Regular",
+  },
+  levelsContainer: {
+    marginTop: 8,
+    paddingTop: 8,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    gap: 3,
+  },
+  levelRow: {
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  levelLabel: {
+    fontSize: 10,
+    fontFamily: "Inter_500Medium",
+  },
+  levelValue: {
+    fontSize: 10,
+  },
+});

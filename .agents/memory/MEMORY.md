@@ -1,3 +1,6 @@
 - [InstaForex API reality](instaforex-api.md) — chart_data.php returns 404 HTML; Yahoo Finance is the real working data source.
 - [LivePriceContext pattern](live-price-context.md) — all screens use shared context; never add per-screen polling for quotes.
 - [formatPrice signature](formatprice-sig.md) — formatPrice(symbol, price) — symbol FIRST, never (price, decimals).
+- [explainSignal signature](explainSignal-sig.md) — explainSignal(signal, lang) — two args only, no DeepAnalysis param.
+- [TradingMode values](tradingmode-values.md) — "Scalp Fast" has a space; never "ScalpFast". Defined in lib/types.ts.
+- [Drawer navigation pattern](drawer-pattern.md) — DrawerContext in _layout; SideDrawer rendered as sibling to Tabs inside tab _layout.
