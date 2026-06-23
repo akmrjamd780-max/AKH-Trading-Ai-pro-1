@@ -2,141 +2,130 @@ import { BlurView } from "expo-blur";
 import { Tabs } from "expo-router";
 import { Feather } from "@expo/vector-icons";
 import React from "react";
-import { Platform, StyleSheet, View, useWindowDimensions } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
 
 import { useColors, useTheme } from "@/contexts/ThemeContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { SideDrawer } from "@/components/SideDrawer";
 
-export default function TabLayout() {
+// The 5 visible tab routes in order
+const VISIBLE_ROUTES = ["index", "chart", "intelligence", "robots", "chat"];
+
+type TabIcon = keyof typeof Feather.glyphMap;
+const ROUTE_ICONS: Record<string, TabIcon> = {
+  index: "home",
+  chart: "activity",
+  intelligence: "bar-chart-2",
+  robots: "trending-up",
+  chat: "message-circle",
+};
+
+function CustomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
   const c = useColors();
   const { resolved } = useTheme();
   const isDark = resolved !== "light";
   const isIOS = Platform.OS === "ios";
-  const isWeb = Platform.OS === "web";
-  const { t, isRTL } = useLanguage();
+  const { isRTL, language } = useLanguage();
   const { width: W } = useWindowDimensions();
+
   const tabW = Math.floor(W / 5);
 
-  const sfIcon = (fallback: keyof typeof Feather.glyphMap) =>
-    ({ color }: { color: string }) =>
-      <Feather name={fallback} size={22} color={color} />;
+  const visibleRoutes = state.routes.filter((r) => VISIBLE_ROUTES.includes(r.name));
 
+  const ROUTE_LABELS: Record<string, string> = {
+    index: language === "ar" ? "الرئيسية" : "Home",
+    chart: language === "ar" ? "الشارت" : "Chart",
+    intelligence: language === "ar" ? "تحليلات" : "Analytics",
+    robots: language === "ar" ? "المحركات" : "Drivers",
+    chat: language === "ar" ? "الدردشة" : "Chat",
+  };
+
+  return (
+    <View style={{ position: "absolute", bottom: 0, left: 0, right: 0 }}>
+      {isIOS && (
+        <BlurView
+          intensity={90}
+          tint={isDark ? "dark" : "light"}
+          style={StyleSheet.absoluteFill}
+        />
+      )}
+      {!isIOS && (
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: c.background }]} />
+      )}
+      <View style={{
+        flexDirection: isRTL ? "row-reverse" : "row",
+        borderTopWidth: StyleSheet.hairlineWidth,
+        borderTopColor: c.border,
+        paddingBottom: Platform.OS === "ios" ? 22 : 6,
+        paddingTop: 6,
+      }}>
+        {visibleRoutes.map((route) => {
+          const isActive = state.routes[state.index]?.name === route.name;
+          const label = ROUTE_LABELS[route.name] ?? route.name;
+          const icon = ROUTE_ICONS[route.name] ?? "circle";
+          const color = isActive ? c.primary : c.mutedForeground;
+
+          return (
+            <Pressable
+              key={route.key}
+              onPress={() => navigation.navigate(route.name)}
+              style={{ width: tabW, flex: 1, alignItems: "center", position: "relative" }}
+            >
+              {/* Active underline spanning full tab width */}
+              {isActive && (
+                <View style={{
+                  position: "absolute",
+                  top: -6,
+                  left: 0,
+                  right: 0,
+                  height: 2.5,
+                  backgroundColor: c.primary,
+                  borderBottomLeftRadius: 2,
+                  borderBottomRightRadius: 2,
+                }} />
+              )}
+              <Feather name={icon} size={20} color={color} />
+              <Text style={{
+                color,
+                fontSize: 9.5,
+                fontFamily: language === "ar" ? "Cairo_500Medium" : "Inter_500Medium",
+                marginTop: 3,
+              }}>
+                {label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+export default function TabLayout() {
   return (
     <>
       <Tabs
-        screenOptions={{
-          tabBarActiveTintColor: c.primary,
-          tabBarInactiveTintColor: c.mutedForeground,
-          headerShown: false,
-          tabBarStyle: {
-            position: "absolute",
-            backgroundColor: isIOS ? "transparent" : c.background,
-            borderTopWidth: isWeb ? 1 : StyleSheet.hairlineWidth,
-            borderTopColor: c.border,
-            elevation: 0,
-            display: "flex",
-            flexDirection: "row",
-            justifyContent: "space-around",
-            ...(isWeb ? { height: 84 } : {}),
-          },
-          tabBarBackground: () =>
-            isIOS ? (
-              <BlurView intensity={100} tint={isDark ? "dark" : "light"} style={StyleSheet.absoluteFill} />
-            ) : (
-              <View style={[StyleSheet.absoluteFill, { backgroundColor: c.background }]} />
-            ),
-          tabBarLabelStyle: {
-            fontSize: 10,
-            fontFamily: isRTL ? "Cairo_500Medium" : "Inter_500Medium",
-          },
-          tabBarItemStyle: {
-            width: tabW,
-            flex: 1,
-            alignItems: "center",
-            justifyContent: "center",
-          },
-        }}
+        tabBar={(props) => <CustomTabBar {...props} />}
+        screenOptions={{ headerShown: false }}
       >
-        <Tabs.Screen
-          name="index"
-          options={{
-            title: isRTL ? "الرئيسية" : "Home",
-            tabBarIcon: sfIcon("home"),
-          }}
-        />
-        <Tabs.Screen
-          name="chart"
-          options={{
-            title: isRTL ? "الرسم" : "Chart",
-            tabBarIcon: sfIcon("activity"),
-          }}
-        />
-        <Tabs.Screen
-          name="intelligence"
-          options={{
-            title: isRTL ? "تحليل" : "Analysis",
-            tabBarIcon: sfIcon("bar-chart-2"),
-          }}
-        />
-        <Tabs.Screen
-          name="chat"
-          options={{
-            title: isRTL ? "دردشة" : "AI Chat",
-            tabBarIcon: sfIcon("message-circle"),
-          }}
-        />
-        <Tabs.Screen
-          name="robots"
-          options={{
-            title: isRTL ? "روبوتات" : "Robots",
-            tabBarIcon: sfIcon("cpu"),
-          }}
-        />
+        <Tabs.Screen name="index" />
+        <Tabs.Screen name="chart" />
+        <Tabs.Screen name="intelligence" />
+        <Tabs.Screen name="robots" />
+        <Tabs.Screen name="chat" />
 
-        {/* Hidden from tab bar — accessible via Side Drawer */}
-        <Tabs.Screen
-          name="portfolio"
-          options={{ tabBarButton: () => null, title: t("tab_portfolio") }}
-        />
-        <Tabs.Screen
-          name="alerts"
-          options={{ tabBarButton: () => null, title: t("tab_alerts") }}
-        />
-        <Tabs.Screen
-          name="tools"
-          options={{ tabBarButton: () => null, title: t("tab_tools") }}
-        />
-        <Tabs.Screen
-          name="settings"
-          options={{ tabBarButton: () => null, title: t("tab_settings") }}
-        />
-        <Tabs.Screen
-          name="backtest"
-          options={{ tabBarButton: () => null, title: t("tab_lab") }}
-        />
-        <Tabs.Screen
-          name="news"
-          options={{ tabBarButton: () => null, title: isRTL ? "الأخبار" : "News" }}
-        />
-
-        {/* Fully removed from nav — files kept */}
-        <Tabs.Screen
-          name="signals"
-          options={{ tabBarButton: () => null, title: t("tab_signals") }}
-        />
-        <Tabs.Screen
-          name="scanner"
-          options={{ tabBarButton: () => null, title: t("tab_scanner") }}
-        />
-        <Tabs.Screen
-          name="calendar"
-          options={{ tabBarButton: () => null, title: t("tab_calendar") }}
-        />
-        <Tabs.Screen
-          name="heatmap"
-          options={{ tabBarButton: () => null, title: t("tab_heatmap") }}
-        />
+        {/* Hidden from tab bar */}
+        <Tabs.Screen name="portfolio" options={{ tabBarButton: () => null }} />
+        <Tabs.Screen name="alerts" options={{ tabBarButton: () => null }} />
+        <Tabs.Screen name="tools" options={{ tabBarButton: () => null }} />
+        <Tabs.Screen name="settings" options={{ tabBarButton: () => null }} />
+        <Tabs.Screen name="backtest" options={{ tabBarButton: () => null }} />
+        <Tabs.Screen name="news" options={{ tabBarButton: () => null }} />
+        <Tabs.Screen name="signals" options={{ tabBarButton: () => null }} />
+        <Tabs.Screen name="scanner" options={{ tabBarButton: () => null }} />
+        <Tabs.Screen name="calendar" options={{ tabBarButton: () => null }} />
+        <Tabs.Screen name="heatmap" options={{ tabBarButton: () => null }} />
       </Tabs>
       <SideDrawer />
     </>

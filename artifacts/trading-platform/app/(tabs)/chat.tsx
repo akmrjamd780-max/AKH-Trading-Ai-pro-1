@@ -1,27 +1,33 @@
 import React, { useCallback, useMemo, useRef, useState, useEffect } from "react";
-import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 
 import { useColors } from "@/contexts/ThemeContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useTradingMode } from "@/contexts/TradingModeContext";
+import { useSelectedSymbol } from "@/contexts/SelectedSymbolContext";
+import { useLivePrice } from "@/contexts/LivePriceContext";
 import { analyzeDeep, buildSignalFromDeep } from "@/lib/analysisEngine";
 import { fetchCandles } from "@/lib/dataProviders";
 import { chat, ChatMsg } from "@/lib/chatClient";
-import type { MarketSymbol, Timeframe } from "@/lib/types";
-import { Dropdown } from "@/components/Dropdown";
+import { formatPrice } from "@/lib/format";
+import { symbolMeta } from "@/lib/symbols";
+import type { Timeframe } from "@/lib/types";
 import { TopBar } from "@/components/TopBar";
 
-const SYMBOLS: MarketSymbol[] = ["XAUUSD", "EURUSD", "GBPUSD", "USDJPY", "BTCUSD", "ETHUSD", "NAS100", "SPX500"];
 const TFS: Timeframe[] = ["M5", "M15", "M30", "H1", "H4", "D1"];
 
 export default function ChatScreen() {
   const c = useColors();
   const { t, isRTL, language } = useLanguage();
   const { mode } = useTradingMode();
+  const { selectedSymbol } = useSelectedSymbol();
+  const liveQ = useLivePrice(selectedSymbol);
+  const livePrice = liveQ?.price ?? symbolMeta(selectedSymbol).basePrice;
+  const livePct = liveQ?.changePct ?? 0;
+  const isLive = !!liveQ;
 
-  const [symbol, setSymbol] = useState<MarketSymbol>("XAUUSD");
   const [tf, setTf] = useState<Timeframe>("H1");
   const [messages, setMessages] = useState<ChatMsg[]>([]);
   const [input, setInput] = useState("");
@@ -32,11 +38,11 @@ export default function ChatScreen() {
 
   const refreshContext = useCallback(async () => {
     try {
-      const data = await fetchCandles(symbol, tf);
-      const deep = analyzeDeep({ symbol, tf, mode, candles: data.candles });
-      const signal = buildSignalFromDeep({ symbol, tf, mode, deep });
+      const data = await fetchCandles(selectedSymbol, tf);
+      const deep = analyzeDeep({ symbol: selectedSymbol, tf, mode, candles: data.candles });
+      const signal = buildSignalFromDeep({ symbol: selectedSymbol, tf, mode, deep });
       setContextSnapshot({
-        symbol, tf, mode,
+        symbol: selectedSymbol, tf, mode,
         source: data.source,
         price: deep.candles[deep.candles.length - 1]?.close,
         signal: {
@@ -50,9 +56,9 @@ export default function ChatScreen() {
         patterns: deep.patterns,
       });
     } catch (e) {
-      setContextSnapshot({ symbol, tf, mode, error: String(e) });
+      setContextSnapshot({ symbol: selectedSymbol, tf, mode, error: String(e) });
     }
-  }, [symbol, tf, mode]);
+  }, [selectedSymbol, tf, mode]);
 
   useEffect(() => { refreshContext(); }, [refreshContext]);
 
@@ -68,34 +74,50 @@ export default function ChatScreen() {
       const reply = await chat(next, contextSnapshot, language);
       setMessages([...next, { role: "assistant", content: reply || "(empty)" }]);
       requestAnimationFrame(() => listRef.current?.scrollToEnd({ animated: true }));
-    } catch (e) {
+    } catch {
       setError(t("chat_error"));
     } finally {
       setBusy(false);
     }
   }, [input, messages, busy, contextSnapshot, language, t]);
 
-  const quickButtons = useMemo(() => [
+  const quickChips = useMemo(() => [
     t("chat_quick_explain"),
     t("chat_quick_levels"),
     t("chat_quick_risk"),
     t("chat_quick_reverse"),
-  ], [t]);
+    language === "ar" ? "ما توقعك للسعر؟" : "Price outlook?",
+    language === "ar" ? "هل السوق صاعد؟" : "Bullish or bearish?",
+  ], [t, language]);
 
   return (
     <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: c.background }}>
       <TopBar title={language === "ar" ? "المساعد الذكي" : "AI Assistant"} />
-      <View style={[styles.header, { borderBottomColor: c.border }]}>
-        <View style={[styles.controls, { flexDirection: isRTL ? "row-reverse" : "row" }]}>
-          <Dropdown<MarketSymbol> value={symbol} onChange={setSymbol} width={120}
-            options={SYMBOLS.map((s) => ({ value: s, label: s }))} label={t("symbol")} />
-          <Dropdown<Timeframe> value={tf} onChange={setTf} width={90}
-            options={TFS.map((s) => ({ value: s, label: s }))} label={t("timeframe")} />
-          <Pressable onPress={refreshContext} style={[styles.refresh, { borderColor: c.border, backgroundColor: c.card }]}>
-            <Feather name="refresh-cw" size={14} color={c.foreground} />
+
+      {/* Live price header — always visible */}
+      <View style={[styles.priceHeader, { backgroundColor: c.card, borderBottomColor: c.border }]}>
+        <View style={{ flexDirection: isRTL ? "row-reverse" : "row", alignItems: "center", gap: 8 }}>
+          <View style={{ width: 7, height: 7, borderRadius: 3.5, backgroundColor: isLive ? c.bullish : c.mutedForeground }} />
+          <Text style={{ color: c.primary, fontFamily: "Inter_700Bold", fontSize: 16 }}>{selectedSymbol}</Text>
+          <Text style={{ color: c.foreground, fontFamily: "Inter_600SemiBold", fontSize: 15 }}>
+            {formatPrice(selectedSymbol, livePrice)}
+          </Text>
+          <Text style={{ color: livePct >= 0 ? c.bullish : c.bearish, fontSize: 12, fontWeight: "700" }}>
+            {livePct >= 0 ? "▲" : "▼"}{Math.abs(livePct).toFixed(2)}%
+          </Text>
+        </View>
+        <View style={{ flexDirection: isRTL ? "row-reverse" : "row", alignItems: "center", gap: 8 }}>
+          {/* TF buttons */}
+          {TFS.map((f) => (
+            <Pressable key={f} onPress={() => setTf(f)} style={{ paddingHorizontal: 7, paddingVertical: 3, borderRadius: 6, backgroundColor: tf === f ? c.primary + "22" : "transparent", borderWidth: 1, borderColor: tf === f ? c.primary : c.border }}>
+              <Text style={{ color: tf === f ? c.primary : c.mutedForeground, fontSize: 10, fontWeight: "700" }}>{f}</Text>
+            </Pressable>
+          ))}
+          <Pressable onPress={refreshContext} style={{ padding: 5, borderRadius: 7, borderWidth: 1, borderColor: c.border, backgroundColor: c.card }}>
+            <Feather name="refresh-cw" size={13} color={c.foreground} />
           </Pressable>
-          <Pressable onPress={() => setMessages([])} style={[styles.refresh, { borderColor: c.border, backgroundColor: c.card }]}>
-            <Feather name="trash-2" size={14} color={c.danger} />
+          <Pressable onPress={() => setMessages([])} style={{ padding: 5, borderRadius: 7, borderWidth: 1, borderColor: c.border, backgroundColor: c.card }}>
+            <Feather name="trash-2" size={13} color={c.danger} />
           </Pressable>
         </View>
       </View>
@@ -107,42 +129,55 @@ export default function ChatScreen() {
           keyExtractor={(_, i) => `m${i}`}
           contentContainerStyle={{ padding: 14, paddingBottom: 8 }}
           ListEmptyComponent={
-            <View style={{ paddingVertical: 24 }}>
-              <Text style={{ color: c.mutedForeground, fontSize: 13, textAlign: "center" }}>
+            <View style={{ paddingVertical: 28, alignItems: "center" }}>
+              <Feather name="message-circle" size={36} color={c.mutedForeground + "60"} />
+              <Text style={{ color: c.mutedForeground, fontSize: 13, marginTop: 10, textAlign: "center" }}>
                 {contextSnapshot?.signal
-                  ? `${symbol} ${tf} • ${mode} • ${contextSnapshot.signal.state} ${contextSnapshot.signal.confidence}%`
-                  : "—"}
+                  ? `${selectedSymbol} ${tf} · ${mode}\n${contextSnapshot.signal.state} ${contextSnapshot.signal.confidence}%`
+                  : language === "ar" ? "اسأل عن أي شيء يخص السوق..." : "Ask anything about the market..."}
               </Text>
             </View>
           }
           renderItem={({ item }) => (
             <View style={[styles.bubbleWrap, { alignSelf: item.role === "user" ? (isRTL ? "flex-start" : "flex-end") : (isRTL ? "flex-end" : "flex-start") }]}>
-              <View style={[styles.bubble, { backgroundColor: item.role === "user" ? c.primary : c.card, borderColor: c.border }]}>
-                <Text style={{ color: item.role === "user" ? c.primaryForeground : c.foreground, fontSize: 14, lineHeight: 20 }}>{item.content}</Text>
+              <View style={[styles.bubble, { backgroundColor: item.role === "user" ? c.primary : c.card, borderColor: item.role === "user" ? c.primary : c.border }]}>
+                <Text style={{ color: item.role === "user" ? c.primaryForeground : c.foreground, fontSize: 14, lineHeight: 20, textAlign: isRTL ? "right" : "left" }}>
+                  {item.content}
+                </Text>
               </View>
             </View>
           )}
         />
 
-        {busy ? (
-          <View style={styles.thinking}>
+        {busy && (
+          <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 14, paddingVertical: 4, gap: 8 }}>
             <ActivityIndicator size="small" color={c.primary} />
-            <Text style={{ color: c.mutedForeground, fontSize: 12, marginLeft: 8 }}>{t("chat_thinking")}</Text>
+            <Text style={{ color: c.mutedForeground, fontSize: 12 }}>{t("chat_thinking")}</Text>
           </View>
-        ) : null}
+        )}
+        {error && <Text style={{ color: c.danger, paddingHorizontal: 14, paddingBottom: 4, fontSize: 12 }}>{error}</Text>}
 
-        {error ? (
-          <Text style={{ color: c.danger, paddingHorizontal: 14, paddingBottom: 4, fontSize: 12 }}>{error}</Text>
-        ) : null}
-
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 12, gap: 6, paddingBottom: 6 }}>
-          {quickButtons.map((q) => (
-            <Pressable key={q} onPress={() => send(q)} style={[styles.quick, { borderColor: c.border, backgroundColor: c.muted }]}>
-              <Text style={{ fontSize: 11, color: c.foreground, fontWeight: "600" }}>{q}</Text>
+        {/* Quick chips — small text-only rectangles (6px 12px padding) */}
+        <View style={{ flexDirection: isRTL ? "row-reverse" : "row", flexWrap: "wrap", paddingHorizontal: 12, gap: 5, paddingBottom: 6 }}>
+          {quickChips.map((q) => (
+            <Pressable
+              key={q}
+              onPress={() => send(q)}
+              style={({ pressed }) => ({
+                paddingHorizontal: 12,
+                paddingVertical: 6,
+                borderRadius: 5,
+                backgroundColor: pressed ? c.primary + "22" : c.card,
+                borderWidth: 1,
+                borderColor: c.border,
+              })}
+            >
+              <Text style={{ fontSize: 11, color: c.foreground, fontFamily: language === "ar" ? "Cairo_500Medium" : "Inter_500Medium" }}>{q}</Text>
             </Pressable>
           ))}
-        </ScrollView>
+        </View>
 
+        {/* Input row */}
         <View style={[styles.inputRow, { borderTopColor: c.border, backgroundColor: c.background, flexDirection: isRTL ? "row-reverse" : "row" }]}>
           <TextInput
             style={[styles.input, { backgroundColor: c.card, borderColor: c.border, color: c.foreground, textAlign: isRTL ? "right" : "left" }]}
@@ -154,7 +189,11 @@ export default function ChatScreen() {
             editable={!busy}
             onSubmitEditing={() => send()}
           />
-          <Pressable onPress={() => send()} disabled={busy || !input.trim()} style={[styles.send, { backgroundColor: c.primary, opacity: busy || !input.trim() ? 0.5 : 1 }]}>
+          <Pressable
+            onPress={() => send()}
+            disabled={busy || !input.trim()}
+            style={[styles.send, { backgroundColor: c.primary, opacity: busy || !input.trim() ? 0.5 : 1 }]}
+          >
             <Feather name="send" size={16} color={c.primaryForeground} />
           </Pressable>
         </View>
@@ -164,15 +203,12 @@ export default function ChatScreen() {
 }
 
 const styles = StyleSheet.create({
-  header: { paddingHorizontal: 14, paddingVertical: 10, borderBottomWidth: 1, gap: 6 },
-  title: { fontSize: 18, fontWeight: "800" },
-  subtitle: { fontSize: 11 },
-  controls: { gap: 8, alignItems: "flex-end", marginTop: 6 },
-  refresh: { width: 36, height: 36, borderRadius: 8, borderWidth: 1, alignItems: "center", justifyContent: "center" },
+  priceHeader: {
+    paddingHorizontal: 14, paddingVertical: 8,
+    borderBottomWidth: 1, gap: 7,
+  },
   bubbleWrap: { marginBottom: 10, maxWidth: "82%" },
   bubble: { borderRadius: 14, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 10 },
-  thinking: { flexDirection: "row", alignItems: "center", paddingHorizontal: 14, paddingVertical: 4 },
-  quick: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, borderWidth: 1 },
   inputRow: { paddingHorizontal: 10, paddingVertical: 8, borderTopWidth: 1, alignItems: "flex-end", gap: 8 },
   input: { flex: 1, minHeight: 40, maxHeight: 120, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, fontSize: 14 },
   send: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },

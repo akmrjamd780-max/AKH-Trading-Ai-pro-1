@@ -29,6 +29,7 @@ import { SettingsProvider } from "@/contexts/SettingsContext";
 import { AlertsProvider } from "@/contexts/AlertsContext";
 import { LivePriceProvider } from "@/contexts/LivePriceContext";
 import { DrawerProvider } from "@/contexts/DrawerContext";
+import { SelectedSymbolProvider } from "@/contexts/SelectedSymbolContext";
 
 SplashScreen.preventAutoHideAsync();
 const queryClient = new QueryClient();
@@ -72,13 +73,15 @@ export default function RootLayout() {
                     <JournalProvider>
                       <AlertsProvider>
                         <LivePriceProvider>
-                          <DrawerProvider>
-                            <GestureHandlerRootView style={{ flex: 1 }}>
-                              <KeyboardProvider>
-                                <RootLayoutNav />
-                              </KeyboardProvider>
-                            </GestureHandlerRootView>
-                          </DrawerProvider>
+                          <SelectedSymbolProvider>
+                            <DrawerProvider>
+                              <GestureHandlerRootView style={{ flex: 1 }}>
+                                <KeyboardProvider>
+                                  <RootLayoutNav />
+                                </KeyboardProvider>
+                              </GestureHandlerRootView>
+                            </DrawerProvider>
+                          </SelectedSymbolProvider>
                         </LivePriceProvider>
                       </AlertsProvider>
                     </JournalProvider>
