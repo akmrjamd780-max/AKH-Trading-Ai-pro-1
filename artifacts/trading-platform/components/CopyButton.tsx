@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Pressable, Text } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import { Feather } from "@expo/vector-icons";
 
 interface CopyButtonProps {
@@ -35,9 +35,12 @@ export function CopyButton({ symbol, direction, entry, sl, tp1, tp2, tp3, color,
   };
 
   return (
-    <Pressable onPress={handleCopy} style={{ padding: 4 }}>
+    <Pressable onPress={handleCopy} style={{ padding: 6, borderRadius: 8, backgroundColor: copied ? color + "25" : color + "12", borderWidth: 1, borderColor: copied ? color + "50" : color + "25" }}>
       {copied ? (
-        <Text style={{ color, fontSize: 8, fontWeight: "700" }}>Copied</Text>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
+          <Feather name="check" size={size} color={color} />
+          <Text style={{ color, fontSize: 8, fontWeight: "700" }}>Copied</Text>
+        </View>
       ) : (
         <Feather name="copy" size={size} color={color} />
       )}

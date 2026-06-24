@@ -15,6 +15,7 @@ import { LinearBar } from "@/components/LinearBar";
 import { TradeLevels } from "@/components/TradeLevels";
 import { CopyButton } from "@/components/CopyButton";
 import { Dropdown } from "@/components/Dropdown";
+import { AnalyticsCard } from "@/components/AnalyticsCard";
 
 import { analyzeDeep, buildSignalFromDeep, type DeepAnalysis } from "@/lib/analysisEngine";
 import { fetchCandles } from "@/lib/dataProviders";
@@ -460,20 +461,16 @@ export default function IntelligenceScreen() {
 
         {/* Section 3: Overall Weighting Card */}
         {overallWeight && (
-          <View style={{ marginHorizontal: 10, marginTop: 10, backgroundColor: c.card, borderRadius: 14, borderWidth: 1, borderColor: dirColor(overallWeight.dir, c) + "44", padding: 12 }}>
-            {/* Header with copy */}
-            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                <Feather name="layers" size={14} color={dirColor(overallWeight.dir, c)} />
-                <Text style={{ color: c.foreground, fontFamily: "Inter_700Bold", fontSize: 12 }}>
-                  {language === "ar" ? "الترجيح العام" : "Overall Weighting"}
-                </Text>
-              </View>
-              {copyProps && (
-                <CopyButton {...copyProps} />
-              )}
-            </View>
-
+          <AnalyticsCard
+            title={language === "ar" ? "الترجيح العام" : "Overall Weighting"}
+            subtitle={language === "ar" ? `14 فريم | ${overallWeight.totalTools} أداة` : `14 TF | ${overallWeight.totalTools} tools`}
+            icon="bar-chart-2"
+            iconColor={dirColor(overallWeight.dir, c)}
+            borderColor={dirColor(overallWeight.dir, c)}
+            c={c}
+            style={{ marginHorizontal: 10, marginTop: 10 }}
+            rightAction={copyProps ? <CopyButton {...copyProps} /> : null}
+          >
             <View style={{ flexDirection: isRTL ? "row-reverse" : "row", gap: 10 }}>
               {/* Left: TF Grid */}
               <View style={{ flex: 1.2 }}>
@@ -485,7 +482,7 @@ export default function IntelligenceScreen() {
                     const isActive = selectedTf === cell.tf;
                     const cellColor = cell.dir === "BUY" ? c.bullish : cell.dir === "SELL" ? c.bearish : c.mutedForeground;
                     return (
-                      <Pressable key={cell.tf} onPress={() => handleRowClick(cell.tf)} style={{ paddingHorizontal: 4, paddingVertical: 2, borderRadius: 4, backgroundColor: isActive ? cellColor + "30" : cellColor + "12", borderWidth: 1, borderColor: isActive ? cellColor : cellColor + "30" }}>
+                      <Pressable key={cell.tf} onPress={() => handleRowClick(cell.tf)} style={{ paddingHorizontal: 4, paddingVertical: 2, borderRadius: 5, backgroundColor: isActive ? cellColor + "30" : cellColor + "12", borderWidth: 1, borderColor: isActive ? cellColor : cellColor + "30" }}>
                         <Text style={{ color: cellColor, fontSize: 7, fontWeight: "700" }}>{cell.tf}</Text>
                         <Text style={{ color: cellColor, fontSize: 6, textAlign: "center" }}>{cell.pct}%</Text>
                       </Pressable>
@@ -515,6 +512,7 @@ export default function IntelligenceScreen() {
                   formatFn={(p) => formatPrice(symbol, p)}
                   c={c}
                   compact={false}
+                  isRTL={isRTL}
                 />
               </View>
 
@@ -559,38 +557,38 @@ export default function IntelligenceScreen() {
                 </View>
               </View>
             </View>
-          </View>
+          </AnalyticsCard>
         )}
 
         {/* Section 4: Specialized Cards (side by side) */}
-        <View style={{ flexDirection: isRTL ? "row-reverse" : "row", marginHorizontal: 10, marginTop: 8, gap: 6 }}>
+        <View style={{ flexDirection: isRTL ? "row-reverse" : "row", marginHorizontal: 10, marginTop: 10, gap: 8 }}>
           {/* Indicators Card */}
           {indWeight && (
-            <View style={{ flex: 1, backgroundColor: c.card, borderRadius: 14, borderWidth: 1, borderColor: dirColor(indWeight.dir, c) + "44", padding: 10 }}>
-              <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}>
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-                  <Feather name="sliders" size={12} color={dirColor(indWeight.dir, c)} />
-                  <Text style={{ color: c.foreground, fontFamily: "Inter_700Bold", fontSize: 10 }}>
-                    {language === "ar" ? "المؤشرات" : "Indicators"}
-                  </Text>
-                  <Text style={{ color: c.mutedForeground, fontSize: 8 }}>({indWeight.totalTools})</Text>
-                </View>
+            <AnalyticsCard
+              title={language === "ar" ? "المؤشرات" : "Indicators"}
+              subtitle={`${indWeight.totalTools} ${language === "ar" ? "أداة" : "tools"}`}
+              icon="sliders"
+              iconColor={dirColor(indWeight.dir, c)}
+              borderColor={dirColor(indWeight.dir, c)}
+              c={c}
+              style={{ flex: 1 }}
+              rightAction={
                 <CopyButton symbol={symbol} direction={indWeight.dir} entry={indWeight.entry} sl={indWeight.sl} tp1={indWeight.tp1} tp2={indWeight.tp2} tp3={indWeight.tp3} color={dirColor(indWeight.dir, c)} size={14} />
-              </View>
-
+              }
+            >
               <View style={{ flexDirection: isRTL ? "row-reverse" : "row", gap: 8, alignItems: "center" }}>
-                <RadialBar value={indWeight.conf} color={dirColor(indWeight.dir, c)} size={56} strokeWidth={6} label={language === "ar" ? dirTextArabic(indWeight.dir) : dirTextEnglish(indWeight.dir)} />
+                <RadialBar value={indWeight.conf} color={dirColor(indWeight.dir, c)} size={58} strokeWidth={6} label={language === "ar" ? dirTextArabic(indWeight.dir) : dirTextEnglish(indWeight.dir)} />
                 <View style={{ flex: 1, gap: 3 }}>
-                  <LinearBar value={indWeight.dir === "BUY" ? indWeight.sell : indWeight.buy} color={indWeight.dir === "BUY" ? c.bearish : c.bullish} label={language === "ar" ? "معاكس" : "Opp"} width={W * 0.18} height={4} />
-                  <LinearBar value={indWeight.neutral} color={c.mutedForeground} label={language === "ar" ? "محايد" : "Neut"} width={W * 0.18} height={4} />
+                  <LinearBar value={indWeight.dir === "BUY" ? indWeight.sell : indWeight.buy} color={indWeight.dir === "BUY" ? c.bearish : c.bullish} label={language === "ar" ? "معاكس" : "Opposite"} width={W * 0.18} height={4} />
+                  <LinearBar value={indWeight.neutral} color={c.mutedForeground} label={language === "ar" ? "محايد" : "Neutral"} width={W * 0.18} height={4} />
                 </View>
               </View>
 
-              <View style={{ marginTop: 6, gap: 2 }}>
-                <TradeLevels entry={indWeight.entry} sl={indWeight.sl} tp1={indWeight.tp1} tp2={indWeight.tp2} tp3={indWeight.tp3} formatFn={(p) => formatPrice(symbol, p)} c={c} compact />
+              <View style={{ marginTop: 8, gap: 2 }}>
+                <TradeLevels entry={indWeight.entry} sl={indWeight.sl} tp1={indWeight.tp1} tp2={indWeight.tp2} tp3={indWeight.tp3} formatFn={(p) => formatPrice(symbol, p)} c={c} compact isRTL={isRTL} />
               </View>
 
-              <View style={{ flexDirection: "row", gap: 6, marginTop: 6, justifyContent: "center" }}>
+              <View style={{ flexDirection: "row", gap: 6, marginTop: 8, justifyContent: "center" }}>
                 <View style={{ alignItems: "center" }}>
                   <Text style={{ color: c.mutedForeground, fontSize: 7 }}>{language === "ar" ? "الثقة" : "Conf"}</Text>
                   <Text style={{ color: c.primary, fontWeight: "800", fontSize: 9 }}>{indWeight.conf}%</Text>
@@ -611,41 +609,41 @@ export default function IntelligenceScreen() {
                 <Text style={{ color: c.mutedForeground, fontSize: 8 }}>—{indWeight.neutral}</Text>
               </View>
 
-              <Pressable onPress={() => openModal("indicators")} style={{ marginTop: 6, alignItems: "center" }}>
+              <Pressable onPress={() => openModal("indicators")} style={{ marginTop: 8, alignItems: "center" }}>
                 <Text style={{ color: c.primary, fontSize: 9, fontWeight: "600", textDecorationLine: "underline" }}>
                   {language === "ar" ? "انقر لعرض التفاصيل" : "Click for details"}
                 </Text>
               </Pressable>
-            </View>
+            </AnalyticsCard>
           )}
 
           {/* Strategies Card */}
           {stratWeight && (
-            <View style={{ flex: 1, backgroundColor: c.card, borderRadius: 14, borderWidth: 1, borderColor: dirColor(stratWeight.dir, c) + "44", padding: 10 }}>
-              <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}>
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-                  <Feather name="zap" size={12} color={dirColor(stratWeight.dir, c)} />
-                  <Text style={{ color: c.foreground, fontFamily: "Inter_700Bold", fontSize: 10 }}>
-                    {language === "ar" ? "الاستراتيجيات" : "Strategies"}
-                  </Text>
-                  <Text style={{ color: c.mutedForeground, fontSize: 8 }}>({stratWeight.totalTools})</Text>
-                </View>
+            <AnalyticsCard
+              title={language === "ar" ? "الاستراتيجيات" : "Strategies"}
+              subtitle={`${stratWeight.totalTools} ${language === "ar" ? "أداة" : "tools"}`}
+              icon="zap"
+              iconColor={dirColor(stratWeight.dir, c)}
+              borderColor={dirColor(stratWeight.dir, c)}
+              c={c}
+              style={{ flex: 1 }}
+              rightAction={
                 <CopyButton symbol={symbol} direction={stratWeight.dir} entry={stratWeight.entry} sl={stratWeight.sl} tp1={stratWeight.tp1} tp2={stratWeight.tp2} tp3={stratWeight.tp3} color={dirColor(stratWeight.dir, c)} size={14} />
-              </View>
-
+              }
+            >
               <View style={{ flexDirection: isRTL ? "row-reverse" : "row", gap: 8, alignItems: "center" }}>
-                <RadialBar value={stratWeight.conf} color={dirColor(stratWeight.dir, c)} size={56} strokeWidth={6} label={language === "ar" ? dirTextArabic(stratWeight.dir) : dirTextEnglish(stratWeight.dir)} />
+                <RadialBar value={stratWeight.conf} color={dirColor(stratWeight.dir, c)} size={58} strokeWidth={6} label={language === "ar" ? dirTextArabic(stratWeight.dir) : dirTextEnglish(stratWeight.dir)} />
                 <View style={{ flex: 1, gap: 3 }}>
-                  <LinearBar value={stratWeight.dir === "BUY" ? stratWeight.sell : stratWeight.buy} color={stratWeight.dir === "BUY" ? c.bearish : c.bullish} label={language === "ar" ? "معاكس" : "Opp"} width={W * 0.18} height={4} />
-                  <LinearBar value={stratWeight.neutral} color={c.mutedForeground} label={language === "ar" ? "محايد" : "Neut"} width={W * 0.18} height={4} />
+                  <LinearBar value={stratWeight.dir === "BUY" ? stratWeight.sell : stratWeight.buy} color={stratWeight.dir === "BUY" ? c.bearish : c.bullish} label={language === "ar" ? "معاكس" : "Opposite"} width={W * 0.18} height={4} />
+                  <LinearBar value={stratWeight.neutral} color={c.mutedForeground} label={language === "ar" ? "محايد" : "Neutral"} width={W * 0.18} height={4} />
                 </View>
               </View>
 
-              <View style={{ marginTop: 6, gap: 2 }}>
-                <TradeLevels entry={stratWeight.entry} sl={stratWeight.sl} tp1={stratWeight.tp1} tp2={stratWeight.tp2} tp3={stratWeight.tp3} formatFn={(p) => formatPrice(symbol, p)} c={c} compact />
+              <View style={{ marginTop: 8, gap: 2 }}>
+                <TradeLevels entry={stratWeight.entry} sl={stratWeight.sl} tp1={stratWeight.tp1} tp2={stratWeight.tp2} tp3={stratWeight.tp3} formatFn={(p) => formatPrice(symbol, p)} c={c} compact isRTL={isRTL} />
               </View>
 
-              <View style={{ flexDirection: "row", gap: 6, marginTop: 6, justifyContent: "center" }}>
+              <View style={{ flexDirection: "row", gap: 6, marginTop: 8, justifyContent: "center" }}>
                 <View style={{ alignItems: "center" }}>
                   <Text style={{ color: c.mutedForeground, fontSize: 7 }}>{language === "ar" ? "الثقة" : "Conf"}</Text>
                   <Text style={{ color: c.primary, fontWeight: "800", fontSize: 9 }}>{stratWeight.conf}%</Text>
@@ -666,36 +664,48 @@ export default function IntelligenceScreen() {
                 <Text style={{ color: c.mutedForeground, fontSize: 8 }}>—{stratWeight.neutral}</Text>
               </View>
 
-              <Pressable onPress={() => openModal("strategies")} style={{ marginTop: 6, alignItems: "center" }}>
+              <Pressable onPress={() => openModal("strategies")} style={{ marginTop: 8, alignItems: "center" }}>
                 <Text style={{ color: c.primary, fontSize: 9, fontWeight: "600", textDecorationLine: "underline" }}>
                   {language === "ar" ? "انقر لعرض التفاصيل" : "Click for details"}
                 </Text>
               </Pressable>
-            </View>
+            </AnalyticsCard>
           )}
         </View>
 
         {/* Section 5: Timeframe Consensus Table */}
         <View style={{ marginHorizontal: 10, marginTop: 12, marginBottom: 20 }}>
-          <Text style={{ color: c.foreground, fontFamily: "Inter_700Bold", fontSize: 12, marginBottom: 6 }}>
-            {language === "ar" ? "جدول الإجماع الزمني" : "Timeframe Consensus"}
-          </Text>
+          <View style={{ flexDirection: isRTL ? "row-reverse" : "row", alignItems: "center", gap: 8, marginBottom: 8 }}>
+            <View style={{ width: 28, height: 28, borderRadius: 8, backgroundColor: c.primary + "18", alignItems: "center", justifyContent: "center" }}>
+              <Feather name="grid" size={14} color={c.primary} />
+            </View>
+            <View>
+              <Text style={{ color: c.foreground, fontFamily: "Inter_700Bold", fontSize: 12 }}>
+                {language === "ar" ? "جدول الإجماع الزمني" : "Timeframe Consensus"}
+              </Text>
+              <Text style={{ color: c.mutedForeground, fontSize: 9, marginTop: 1 }}>
+                {language === "ar" ? "14 فريم زمني" : "14 timeframes"}
+              </Text>
+            </View>
+          </View>
 
-          <View style={{ backgroundColor: c.card, borderRadius: 12, borderWidth: 1, borderColor: c.border, overflow: "hidden" }}>
+          <View style={{ backgroundColor: c.card, borderRadius: 14, borderWidth: 1.5, borderColor: c.border, overflow: "hidden" }}>
             {/* Sticky Header */}
-            <View style={{ flexDirection: "row", backgroundColor: c.muted, borderBottomWidth: 1, borderBottomColor: c.border, paddingVertical: 6 }}>
-              <View style={{ width: 40, paddingHorizontal: 4, justifyContent: "center" }}>
+            <View style={{ flexDirection: "row", backgroundColor: c.muted + "40", borderBottomWidth: 1.5, borderBottomColor: c.border, paddingVertical: 6 }}>
+              <View style={{ width: 42, paddingHorizontal: 4, justifyContent: "center" }}>
                 <Text style={{ color: c.mutedForeground, fontSize: 7, fontWeight: "700" }}>{language === "ar" ? "الفريم" : "TF"}</Text>
               </View>
-              <View style={{ flex: 1, borderRightWidth: 1, borderRightColor: c.border, alignItems: "center" }}>
+              <View style={{ flex: 1, borderRightWidth: 1.5, borderRightColor: c.border, alignItems: "center" }}>
                 <Text style={{ color: c.mutedForeground, fontSize: 7, fontWeight: "700" }}>
                   {language === "ar" ? `المؤشرات (${indTotal})` : `Indicators (${indTotal})`}
                 </Text>
                 <View style={{ flexDirection: "row", width: "100%", marginTop: 2 }}>
                   <View style={{ flex: 1, alignItems: "center" }}>
+                    <Feather name="arrow-up-right" size={7} color={c.bullish} />
                     <Text style={{ color: c.bullish, fontSize: 7, fontWeight: "700" }}>{language === "ar" ? "شراء" : "Buy"}</Text>
                   </View>
                   <View style={{ flex: 1, alignItems: "center" }}>
+                    <Feather name="arrow-down-right" size={7} color={c.bearish} />
                     <Text style={{ color: c.bearish, fontSize: 7, fontWeight: "700" }}>{language === "ar" ? "بيع" : "Sell"}</Text>
                   </View>
                 </View>
@@ -706,9 +716,11 @@ export default function IntelligenceScreen() {
                 </Text>
                 <View style={{ flexDirection: "row", width: "100%", marginTop: 2 }}>
                   <View style={{ flex: 1, alignItems: "center" }}>
+                    <Feather name="arrow-up-right" size={7} color={c.bullish} />
                     <Text style={{ color: c.bullish, fontSize: 7, fontWeight: "700" }}>{language === "ar" ? "شراء" : "Buy"}</Text>
                   </View>
                   <View style={{ flex: 1, alignItems: "center" }}>
+                    <Feather name="arrow-down-right" size={7} color={c.bearish} />
                     <Text style={{ color: c.bearish, fontSize: 7, fontWeight: "700" }}>{language === "ar" ? "بيع" : "Sell"}</Text>
                   </View>
                 </View>
@@ -719,11 +731,11 @@ export default function IntelligenceScreen() {
             {tableData.map((row, idx) => {
               const isActive = selectedTf === row.tf;
               return (
-                <Pressable key={row.tf} onPress={() => handleRowClick(row.tf)} style={{ flexDirection: "row", borderBottomWidth: idx === tableData.length - 1 ? 0 : 1, borderBottomColor: c.border, backgroundColor: isActive ? c.primary + "10" : "transparent" }}>
-                  <View style={{ width: 40, paddingHorizontal: 4, paddingVertical: 6, justifyContent: "center" }}>
-                    <Text style={{ color: c.foreground, fontSize: 9, fontWeight: "700" }}>{row.tf}</Text>
+                <Pressable key={row.tf} onPress={() => handleRowClick(row.tf)} style={{ flexDirection: "row", borderBottomWidth: idx === tableData.length - 1 ? 0 : 1, borderBottomColor: c.border + "60", backgroundColor: isActive ? c.primary + "10" : "transparent" }}>
+                  <View style={{ width: 42, paddingHorizontal: 4, paddingVertical: 6, justifyContent: "center" }}>
+                    <Text style={{ color: isActive ? c.primary : c.foreground, fontSize: 9, fontWeight: "700" }}>{row.tf}</Text>
                   </View>
-                  <View style={{ flex: 1, borderRightWidth: 1, borderRightColor: c.border, flexDirection: "row" }}>
+                  <View style={{ flex: 1, borderRightWidth: 1.5, borderRightColor: c.border + "60", flexDirection: "row" }}>
                     <View style={{ flex: 1, alignItems: "center", justifyContent: "center", paddingVertical: 5, backgroundColor: row.indBuy > 0 ? c.bullish + "18" : "transparent" }}>
                       <Text style={{ color: row.indBuy === 0 ? c.mutedForeground : c.bullish, fontSize: 9, fontWeight: "700" }}>{row.indBuy}</Text>
                     </View>
