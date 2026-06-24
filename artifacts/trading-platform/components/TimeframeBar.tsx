@@ -4,7 +4,7 @@ import { useColors } from "@/contexts/ThemeContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import type { Timeframe } from "@/lib/types";
 
-const ALL_TF: Timeframe[] = ["M1", "M5", "M15", "M30", "H1", "H4", "D1", "W1"];
+const ALL_TF: Timeframe[] = ["M1", "M3", "M5", "M10", "M15", "M20", "M30", "M45", "H1", "H2", "H4", "D1", "W1", "MN"];
 
 export function TimeframeBar({
   value,

@@ -73,7 +73,7 @@ export default function BacktestScreen() {
               </Pressable>
             </View>
             <Text style={{ color: c.foreground, fontFamily: "Inter_600SemiBold", fontSize: 13, marginBottom: 6 }}>{t("timeframe")}</Text>
-            <TimeframeBar value={tf} onChange={setTf} options={["M15", "M30", "H1", "H4", "D1"]} />
+            <TimeframeBar value={tf} onChange={setTf} />
             <Text style={{ color: c.foreground, fontFamily: "Inter_600SemiBold", fontSize: 13, marginTop: 12, marginBottom: 6 }}>{t("mode")}</Text>
             <ModeSwitcher value={mode} onChange={setMode} />
             <Pressable

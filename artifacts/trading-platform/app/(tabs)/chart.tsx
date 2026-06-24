@@ -30,7 +30,7 @@ import { formatPrice } from "@/lib/format";
 import { explainSignal } from "@/lib/explain";
 import type { MarketSymbol, Signal, Timeframe, TradingMode } from "@/lib/types";
 
-const TFS: Timeframe[] = ["M1", "M5", "M15", "M30", "H1", "H4", "D1"];
+const TFS: Timeframe[] = ["M1", "M3", "M5", "M10", "M15", "M20", "M30", "M45", "H1", "H2", "H4", "D1", "W1", "MN"];
 const POLL_MS = 15_000;
 
 export default function ChartScreen() {

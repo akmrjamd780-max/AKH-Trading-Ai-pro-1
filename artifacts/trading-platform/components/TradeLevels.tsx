@@ -44,10 +44,10 @@ export function TradeLevels({ entry, sl, tp1, tp2, tp3, formatFn, c, compact = f
             alignItems: "center",
             gap: 3,
           }}>
-            <Feather name={row.icon} size={compact ? 7 : 8} color={row.color} />
-            <Text style={{ color: row.color, fontSize: compact ? 7 : 8, fontWeight: "700" }}>{row.label}</Text>
+            <Feather name={row.icon} size={compact ? 9 : 11} color={row.color} />
+            <Text style={{ color: row.color, fontSize: compact ? 9 : 11, fontWeight: "700" }}>{row.label}</Text>
           </View>
-          <Text style={{ color: row.color, fontSize: compact ? 8 : 9, fontFamily: "Inter_600SemiBold" }}>
+          <Text style={{ color: row.color, fontSize: compact ? 10 : 12, fontFamily: "Inter_600SemiBold" }}>
             {formatFn(row.value)}
           </Text>
         </View>

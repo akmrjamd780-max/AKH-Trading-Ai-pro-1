@@ -154,7 +154,7 @@ export function generateSignal(
   let mtfScore = 0;
   if (preset.enabledFilters.mtf) {
     const htf: Timeframe =
-      tf === "M1" ? "M15" : tf === "M5" ? "H1" : tf === "M15" ? "H1" : tf === "M30" ? "H4" : tf === "H1" ? "H4" : tf === "H4" ? "D1" : "W1";
+      tf === "M1" ? "M15" : tf === "M3" ? "M15" : tf === "M5" ? "M15" : tf === "M10" ? "H1" : tf === "M15" ? "H1" : tf === "M20" ? "H1" : tf === "M30" ? "H4" : tf === "M45" ? "H4" : tf === "H1" ? "H4" : tf === "H2" ? "H4" : tf === "H4" ? "D1" : "W1";
     const htfA = analyze(symbol, htf, mode);
     const e1 = htfA.indicators.ema[1].values;
     const e2 = htfA.indicators.ema[2].values;

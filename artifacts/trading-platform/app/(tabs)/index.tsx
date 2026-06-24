@@ -24,7 +24,7 @@ import { generateSignalsFor } from "@/lib/strategy";
 import { MOCK_NEWS } from "@/app/(tabs)/news";
 import type { MarketSymbol, Signal, Timeframe, TradingMode } from "@/lib/types";
 
-const TF_OPTIONS: Timeframe[] = ["M5", "M15", "M30", "H1", "H4", "D1", "W1"];
+const TF_OPTIONS: Timeframe[] = ["M1", "M3", "M5", "M10", "M15", "M20", "M30", "M45", "H1", "H2", "H4", "D1", "W1", "MN"];
 const MODE_OPTIONS: { id: TradingMode; ar: string; en: string }[] = [
   { id: "Scalp Fast", ar: "سكالب", en: "Scalp" },
   { id: "Balanced", ar: "متوازن", en: "Balanced" },

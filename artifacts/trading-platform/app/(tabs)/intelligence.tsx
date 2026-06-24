@@ -264,10 +264,16 @@ export default function IntelligenceScreen() {
     }
   }, [symbol, tf, mode]);
 
+  const mountedRef = useRef(false);
   useEffect(() => {
-    setItems((prev) => prev.map((it) => ({ ...it, signal: null, analysis: null })));
-    runStrategies();
-    runAllTfs(symbol);
+    if (mountedRef.current) {
+      runStrategies();
+      runAllTfs(symbol);
+    } else {
+      mountedRef.current = true;
+      runStrategies();
+      runAllTfs(symbol);
+    }
   }, [symbol, tf, mode]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Base analysis for current TF ───────────────────────────────────────
@@ -541,17 +547,20 @@ export default function IntelligenceScreen() {
                     height={5}
                   />
                 </View>
-                <View style={{ flexDirection: "row", gap: 6, marginTop: 6, justifyContent: "center" }}>
+                <View style={{ flexDirection: "row", gap: 8, marginTop: 6, justifyContent: "center" }}>
                   <View style={{ alignItems: "center" }}>
-                    <Text style={{ color: c.mutedForeground, fontSize: 7 }}>{language === "ar" ? "الثقة" : "Conf"}</Text>
+                    <Feather name="shield" size={10} color={c.primary} />
+                    <Text style={{ color: c.mutedForeground, fontSize: 7, marginTop: 1 }}>{language === "ar" ? "الثقة" : "Conf"}</Text>
                     <Text style={{ color: c.primary, fontWeight: "800", fontSize: 9 }}>{overallWeight.conf}%</Text>
                   </View>
                   <View style={{ alignItems: "center" }}>
-                    <Text style={{ color: c.mutedForeground, fontSize: 7 }}>{language === "ar" ? "الدقة" : "Acc"}</Text>
+                    <Feather name="crosshair" size={10} color={c.bullish} />
+                    <Text style={{ color: c.mutedForeground, fontSize: 7, marginTop: 1 }}>{language === "ar" ? "الدقة" : "Acc"}</Text>
                     <Text style={{ color: c.bullish, fontWeight: "800", fontSize: 9 }}>{overallWeight.accuracy}%</Text>
                   </View>
                   <View style={{ alignItems: "center" }}>
-                    <Text style={{ color: c.mutedForeground, fontSize: 7 }}>{language === "ar" ? "انعكاس" : "Rev"}</Text>
+                    <Feather name="refresh-ccw" size={10} color={c.bearish} />
+                    <Text style={{ color: c.mutedForeground, fontSize: 7, marginTop: 1 }}>{language === "ar" ? "انعكاس" : "Rev"}</Text>
                     <Text style={{ color: c.bearish, fontWeight: "800", fontSize: 9 }}>{overallWeight.reversal}%</Text>
                   </View>
                 </View>
@@ -588,17 +597,20 @@ export default function IntelligenceScreen() {
                 <TradeLevels entry={indWeight.entry} sl={indWeight.sl} tp1={indWeight.tp1} tp2={indWeight.tp2} tp3={indWeight.tp3} formatFn={(p) => formatPrice(symbol, p)} c={c} compact isRTL={isRTL} />
               </View>
 
-              <View style={{ flexDirection: "row", gap: 6, marginTop: 8, justifyContent: "center" }}>
+              <View style={{ flexDirection: "row", gap: 8, marginTop: 8, justifyContent: "center" }}>
                 <View style={{ alignItems: "center" }}>
-                  <Text style={{ color: c.mutedForeground, fontSize: 7 }}>{language === "ar" ? "الثقة" : "Conf"}</Text>
+                  <Feather name="shield" size={10} color={c.primary} />
+                  <Text style={{ color: c.mutedForeground, fontSize: 7, marginTop: 1 }}>{language === "ar" ? "الثقة" : "Conf"}</Text>
                   <Text style={{ color: c.primary, fontWeight: "800", fontSize: 9 }}>{indWeight.conf}%</Text>
                 </View>
                 <View style={{ alignItems: "center" }}>
-                  <Text style={{ color: c.mutedForeground, fontSize: 7 }}>{language === "ar" ? "الدقة" : "Acc"}</Text>
+                  <Feather name="crosshair" size={10} color={c.bullish} />
+                  <Text style={{ color: c.mutedForeground, fontSize: 7, marginTop: 1 }}>{language === "ar" ? "الدقة" : "Acc"}</Text>
                   <Text style={{ color: c.bullish, fontWeight: "800", fontSize: 9 }}>{indWeight.accuracy}%</Text>
                 </View>
                 <View style={{ alignItems: "center" }}>
-                  <Text style={{ color: c.mutedForeground, fontSize: 7 }}>{language === "ar" ? "انعكاس" : "Rev"}</Text>
+                  <Feather name="refresh-ccw" size={10} color={c.bearish} />
+                  <Text style={{ color: c.mutedForeground, fontSize: 7, marginTop: 1 }}>{language === "ar" ? "انعكاس" : "Rev"}</Text>
                   <Text style={{ color: c.bearish, fontWeight: "800", fontSize: 9 }}>{indWeight.reversal}%</Text>
                 </View>
               </View>
@@ -643,17 +655,20 @@ export default function IntelligenceScreen() {
                 <TradeLevels entry={stratWeight.entry} sl={stratWeight.sl} tp1={stratWeight.tp1} tp2={stratWeight.tp2} tp3={stratWeight.tp3} formatFn={(p) => formatPrice(symbol, p)} c={c} compact isRTL={isRTL} />
               </View>
 
-              <View style={{ flexDirection: "row", gap: 6, marginTop: 8, justifyContent: "center" }}>
+              <View style={{ flexDirection: "row", gap: 8, marginTop: 8, justifyContent: "center" }}>
                 <View style={{ alignItems: "center" }}>
-                  <Text style={{ color: c.mutedForeground, fontSize: 7 }}>{language === "ar" ? "الثقة" : "Conf"}</Text>
+                  <Feather name="shield" size={10} color={c.primary} />
+                  <Text style={{ color: c.mutedForeground, fontSize: 7, marginTop: 1 }}>{language === "ar" ? "الثقة" : "Conf"}</Text>
                   <Text style={{ color: c.primary, fontWeight: "800", fontSize: 9 }}>{stratWeight.conf}%</Text>
                 </View>
                 <View style={{ alignItems: "center" }}>
-                  <Text style={{ color: c.mutedForeground, fontSize: 7 }}>{language === "ar" ? "الدقة" : "Acc"}</Text>
+                  <Feather name="crosshair" size={10} color={c.bullish} />
+                  <Text style={{ color: c.mutedForeground, fontSize: 7, marginTop: 1 }}>{language === "ar" ? "الدقة" : "Acc"}</Text>
                   <Text style={{ color: c.bullish, fontWeight: "800", fontSize: 9 }}>{stratWeight.accuracy}%</Text>
                 </View>
                 <View style={{ alignItems: "center" }}>
-                  <Text style={{ color: c.mutedForeground, fontSize: 7 }}>{language === "ar" ? "انعكاس" : "Rev"}</Text>
+                  <Feather name="refresh-ccw" size={10} color={c.bearish} />
+                  <Text style={{ color: c.mutedForeground, fontSize: 7, marginTop: 1 }}>{language === "ar" ? "انعكاس" : "Rev"}</Text>
                   <Text style={{ color: c.bearish, fontWeight: "800", fontSize: 9 }}>{stratWeight.reversal}%</Text>
                 </View>
               </View>
