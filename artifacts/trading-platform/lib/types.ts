@@ -17,7 +17,7 @@ export interface SymbolMeta {
   spread: number;
 }
 
-export type Timeframe = "M1" | "M5" | "M15" | "M30" | "H1" | "H4" | "D1" | "W1";
+export type Timeframe = "M1" | "M3" | "M5" | "M10" | "M15" | "M20" | "M30" | "M45" | "H1" | "H2" | "H4" | "D1" | "W1" | "MN";
 export type Direction = "BUY" | "SELL" | "NEUTRAL";
 
 export type SignalState =

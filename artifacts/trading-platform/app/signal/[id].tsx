@@ -60,7 +60,7 @@ export default function SignalDetail() {
   );
   const reasons = useMemo(() => explainSignal(signal, language), [signal, language]);
   const sizing = useMemo(() => {
-    if (signal.direction === "NEUTRAL") return null;
+    if (signal.direction === "NEUTRAL" || signal.entry === signal.sl) return null;
     return calculateSize(signal.symbol, signal.entry, signal.sl, signal.tp1, { accountSize, riskPercent });
   }, [signal, accountSize, riskPercent]);
 

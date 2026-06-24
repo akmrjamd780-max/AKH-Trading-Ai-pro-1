@@ -36,8 +36,8 @@ const memCache = new Map<string, CandlePayload>();
 const quoteCache = new Map<string, QuotePayload>();
 
 const CANDLE_TTL_MS: Record<Timeframe, number> = {
-  M1: 12_000, M5: 25_000, M15: 50_000, M30: 100_000,
-  H1: 240_000, H4: 500_000, D1: 1_800_000, W1: 3_600_000,
+  M1: 12_000, M3: 15_000, M5: 25_000, M10: 35_000, M15: 50_000, M20: 60_000, M30: 100_000, M45: 120_000,
+  H1: 240_000, H2: 350_000, H4: 500_000, D1: 1_800_000, W1: 3_600_000, MN: 7_200_000,
 };
 
 // ── URL helpers ───────────────────────────────────────────────────────────────

@@ -26,14 +26,8 @@ function getSeed(symbol: MarketSymbol, timeframe: Timeframe): number {
 }
 
 const TIMEFRAME_MS: Record<Timeframe, number> = {
-  M1: 60_000,
-  M5: 300_000,
-  M15: 900_000,
-  M30: 1_800_000,
-  H1: 3_600_000,
-  H4: 14_400_000,
-  D1: 86_400_000,
-  W1: 604_800_000,
+  M1: 60_000, M3: 180_000, M5: 300_000, M10: 600_000, M15: 900_000, M20: 1_200_000, M30: 1_800_000, M45: 2_700_000,
+  H1: 3_600_000, H2: 7_200_000, H4: 14_400_000, D1: 86_400_000, W1: 604_800_000, MN: 2_592_000_000,
 };
 
 export function timeframeMs(tf: Timeframe): number {

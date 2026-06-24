@@ -41,28 +41,28 @@ export function SideDrawer() {
       Animated.parallel([
         Animated.spring(translateX, {
           toValue: 0,
-          useNativeDriver: true,
+          useNativeDriver: false,
           tension: 65,
           friction: 11,
         }),
         Animated.timing(opacity, {
           toValue: 1,
           duration: 200,
-          useNativeDriver: true,
+          useNativeDriver: false,
         }),
       ]).start();
     } else {
       Animated.parallel([
         Animated.spring(translateX, {
           toValue: isRTL ? DRAWER_WIDTH : -DRAWER_WIDTH,
-          useNativeDriver: true,
+          useNativeDriver: false,
           tension: 65,
           friction: 11,
         }),
         Animated.timing(opacity, {
           toValue: 0,
           duration: 180,
-          useNativeDriver: true,
+          useNativeDriver: false,
         }),
       ]).start();
     }

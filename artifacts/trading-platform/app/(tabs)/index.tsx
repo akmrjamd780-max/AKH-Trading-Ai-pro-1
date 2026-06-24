@@ -83,23 +83,26 @@ export default function HomeScreen() {
   const [activeCategory, setActiveCategory] = useState("all");
 
   // Animated ticker
-  const tickerAnim = useRef(new Animated.Value(W)).current;
+  const tickerAnim = useRef(new Animated.Value(W - 68)).current;
   const tickerLoopRef = useRef<Animated.CompositeAnimation | null>(null);
+  const tickerStarted = useRef(false);
 
   useEffect(() => {
+    if (tickerStarted.current) return;
+    tickerStarted.current = true;
     const startTicker = () => {
       tickerAnim.setValue(W - 68);
       const anim = Animated.timing(tickerAnim, {
         toValue: -1200,
         duration: 28000,
-        useNativeDriver: true,
+        useNativeDriver: false,
       });
       tickerLoopRef.current = anim;
       anim.start(({ finished }) => { if (finished) startTicker(); });
     };
     startTicker();
     return () => { tickerLoopRef.current?.stop(); };
-  }, []);
+  }, [W]);
 
   const [symbolSignals, setSymbolSignals] = useState<Map<MarketSymbol, Signal>>(new Map());
   const [sparklines, setSparklines] = useState<Map<MarketSymbol, number[]>>(new Map());
