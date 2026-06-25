@@ -3,7 +3,6 @@ import { Tabs } from "expo-router";
 import { Feather } from "@expo/vector-icons";
 import React from "react";
 import { Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
-import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
 
 import { useColors, useTheme } from "@/contexts/ThemeContext";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -21,7 +20,8 @@ const ROUTE_ICONS: Record<string, TabIcon> = {
   chat: "message-circle",
 };
 
-function CustomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
+function CustomTabBar(props: any) {
+  const { state, navigation } = props;
   const c = useColors();
   const { resolved } = useTheme();
   const isDark = resolved !== "light";
@@ -31,7 +31,7 @@ function CustomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
 
   const tabW = Math.floor(W / 5);
 
-  const visibleRoutes = state.routes.filter((r) => VISIBLE_ROUTES.includes(r.name));
+  const visibleRoutes = state.routes.filter((r: any) => VISIBLE_ROUTES.includes(r.name));
 
   const ROUTE_LABELS: Record<string, string> = {
     index: language === "ar" ? "الرئيسية" : "Home",
@@ -60,7 +60,7 @@ function CustomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
         paddingBottom: Platform.OS === "ios" ? 22 : 6,
         paddingTop: 6,
       }}>
-        {visibleRoutes.map((route) => {
+        {visibleRoutes.map((route: any) => {
           const isActive = state.routes[state.index]?.name === route.name;
           const label = ROUTE_LABELS[route.name] ?? route.name;
           const icon = ROUTE_ICONS[route.name] ?? "circle";
