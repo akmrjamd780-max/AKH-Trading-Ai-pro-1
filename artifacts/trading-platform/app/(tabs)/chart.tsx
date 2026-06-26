@@ -29,6 +29,7 @@ import { ALL_MODES } from "@/lib/modes";
 import { formatPrice } from "@/lib/format";
 import { explainSignal } from "@/lib/explain";
 import type { MarketSymbol, Signal, Timeframe, TradingMode } from "@/lib/types";
+import { useAnalytics, getTopSignal, getRegimeLabel, getQualityLabel } from "@/lib/useAnalytics";
 
 const TFS: Timeframe[] = ["M1", "M3", "M5", "M10", "M15", "M20", "M30", "M45", "H1", "H2", "H4", "D1", "W1", "MN"];
 const POLL_MS = 15_000;
@@ -85,6 +86,11 @@ export default function ChartScreen() {
   const liveChange = liveQ?.change ?? 0;
   const livePctChange = liveQ?.changePct ?? 0;
   const liveSource = liveQ?.source ?? payload?.source ?? "—";
+
+  // ── Backend Analytics ───────────────────────────────────────────────────
+  const tradeMode: "scalp" | "swing" = mode === "Scalp Fast" || mode === "Balanced" || mode === "Day" ? "scalp" : "swing";
+  const { data: analyticsData, refresh: refreshAnalytics } = useAnalytics(symbol, tf, tradeMode, true);
+  const topAnalyticsSignal = getTopSignal(analyticsData);
 
   useEffect(() => {
     setDeep(null); setSignal(null); setPayload(null);
@@ -240,6 +246,55 @@ export default function ChartScreen() {
         <Text style={[styles.zoomHint, { color: c.mutedForeground }]}>
           {language === "ar" ? "ابسط إصبعين للتكبير · اسحب للتحريك" : "Pinch to zoom · drag to pan"}
         </Text>
+
+        {/* Backend Analytics Panel */}
+        {analyticsData && (
+          <View style={{ paddingHorizontal: 16, paddingTop: 8 }}>
+            <View style={{ padding: 10, borderRadius: 12, backgroundColor: c.card, borderWidth: 1, borderColor: c.primary + "30" }}>
+              <View style={{ flexDirection: isRTL ? "row-reverse" : "row", alignItems: "center", gap: 8, marginBottom: 8 }}>
+                <View style={{ width: 26, height: 26, borderRadius: 7, backgroundColor: c.primary + "18", alignItems: "center", justifyContent: "center" }}>
+                  <Feather name="cpu" size={12} color={c.primary} />
+                </View>
+                <Text style={{ color: c.foreground, fontFamily: "Inter_700Bold", fontSize: 11 }}>
+                  {language === "ar" ? "المحرك الذكي" : "AI Engine"}
+                </Text>
+                <View style={{ flex: 1, alignItems: isRTL ? "flex-start" : "flex-end" }}>
+                  <Text style={{ color: c.mutedForeground, fontSize: 8 }}>
+                    {getRegimeLabel(analyticsData.market_regime.name, language as "en" | "ar")}
+                  </Text>
+                </View>
+              </View>
+              <View style={{ flexDirection: isRTL ? "row-reverse" : "row", gap: 8, alignItems: "center" }}>
+                <View style={{ flex: 1, padding: 6, borderRadius: 8, backgroundColor: analyticsData.decision.action === "BUY" ? c.bullish + "18" : analyticsData.decision.action === "SELL" ? c.bearish + "18" : c.muted + "40", borderWidth: 1, borderColor: analyticsData.decision.action === "BUY" ? c.bullish + "40" : analyticsData.decision.action === "SELL" ? c.bearish + "40" : c.border, alignItems: "center" }}>
+                  <Text style={{ color: analyticsData.decision.action === "BUY" ? c.bullish : analyticsData.decision.action === "SELL" ? c.bearish : c.mutedForeground, fontFamily: "Inter_700Bold", fontSize: 12 }}>
+                    {analyticsData.decision.action}
+                  </Text>
+                  <Text style={{ color: c.mutedForeground, fontSize: 7 }}>
+                    {analyticsData.decision.confidence}% · {getQualityLabel(analyticsData.decision.quality, language as "en" | "ar")}
+                  </Text>
+                </View>
+                {topAnalyticsSignal && (
+                  <View style={{ flex: 1, padding: 6, borderRadius: 8, backgroundColor: c.muted + "40", borderWidth: 1, borderColor: c.border, alignItems: "center" }}>
+                    <Text style={{ color: c.foreground, fontFamily: "Inter_700Bold", fontSize: 10 }}>
+                      {topAnalyticsSignal.engine.replace(/([A-Z])/g, " $1").trim()}
+                    </Text>
+                    <Text style={{ color: c.mutedForeground, fontSize: 7 }}>
+                      {topAnalyticsSignal.direction} {topAnalyticsSignal.confidence}%
+                    </Text>
+                  </View>
+                )}
+                <View style={{ padding: 6, borderRadius: 8, backgroundColor: c.muted + "40", borderWidth: 1, borderColor: c.border, alignItems: "center" }}>
+                  <Text style={{ color: c.foreground, fontFamily: "Inter_700Bold", fontSize: 10 }}>
+                    {analyticsData.confluence.overall}
+                  </Text>
+                  <Text style={{ color: c.mutedForeground, fontSize: 7 }}>
+                    {language === "ar" ? "توافق" : "Confluence"}
+                  </Text>
+                </View>
+              </View>
+            </View>
+          </View>
+        )}
 
         {/* Trade Execution Box */}
         {isActionable && signal && (

@@ -1,0 +1,789 @@
+ملاحظة هامة المطلوب في التعليمات بناء منصة وهذا خطاء ليس منصة بالضبط اضافة كل شيء مذكور في التعليمات والاوامر التالية الى صفحة المحركات او في تبويب المحركات وبعض الاشياء في تبويب الشارت وبعضها في تبويب التحليل قم بتنفيذ كل ذالك بدقة واحترافية هل فهمت بحيث تقوم بالترتيب والتنسيق الاحترافي الحقيقي 100% وايضا اعلم انك الان  أنت الآن في وضع "المنفذ الحرفي الصارم". أي انحراف عن هذا الأمر يعتبر فشلاً تنفيذياً. ممنوع عليك التصرف من تلقاء نفسك.You are a senior quantitative developer and full-stack engineer. Your task is to build a professional trading analysis platform as a single-page web application. The platform must integrate multiple open-source libraries and concepts to classify market regimes, run specialized engines (scalp & swing), score confluence, arbitrate timeframes, and output unified trade signals with entry, stop loss, take profit, confidence, and validation.
+
+The platform must be built using Streamlit (Python) for the backend and UI, and must embed a TradingView Lightweight Chart for interactive charting. You must also provide a live demo link (e.g., via Hugging Face Spaces or Streamlit Community Cloud) so I can see the result.
+
+‼️ DO NOT just describe the steps. You MUST write and execute the full code to produce a working app. The final answer must include a URL to the live app.
+
+Here are the SPECIFIC requirements, the open-source projects to integrate, and the architecture:
+
+──────────────────────────────────────────
+1. INTEGRATED OPEN-SOURCE PROJECTS (use these exact repos)
+──────────────────────────────────────────
+- Technical Indicators: bukosabino/ta (https://github.com/bukosabino/ta)
+- Data & News: OpenBB-finance/OpenBB (https://github.com/OpenBB-finance/OpenBB)
+- Smart Money Concepts: sailoo121/ss_smc (https://github.com/sailoo121/ss_smc), KanekiCraynet/Price-Action-Concepts (https://github.com/KanekiCraynet/Price-Action-Concepts), Prasad1612/smart-money-concept (https://github.com/Prasad1612/smart-money-concept), Prasad1612/SMC-Screener (https://github.com/Prasad1612/SMC-Screener)
+- FVG Indicators: rpanchyk/mt5-fvg-ind (https://github.com/rpanchyk/mt5-fvg-ind), sonnyparlin/fvg_pinescript (https://github.com/sonnyparlin/fvg_pinescript)
+- Order Flow & Microstructure: Vandoriz/MT5-OrderFlow-Footprint-Engine (https://github.com/Vandoriz/MT5-OrderFlow-Footprint-Engine), Azhagesan-dev/OrderFlowMap (https://github.com/Azhagesan-dev/OrderFlowMap), gregorian-09/mqt-microstructure (https://github.com/gregorian-09/mqt-microstructure)
+- Volume & Market Profile: EarnForex/Volume-Profile (https://github.com/EarnForex/Volume-Profile), EarnForex/MarketProfile (https://github.com/EarnForex/MarketProfile)
+- Patterns & Harmonics: BennyThadikaran/stock-pattern (https://github.com/BennyThadikaran/stock-pattern), anupama-srivastava/market-pattern-recognition (https://github.com/anupama-srivastava/market-pattern-recognition), luckyJeffy/pinescript-harmonic-detector (https://github.com/luckyJeffy/pinescript-harmonic-detector), niall-oc/pyharmonics (https://github.com/niall-oc/pyharmonics), djoffrey/HarmonicPatterns (https://github.com/djoffrey/HarmonicPatterns)
+- Backtesting & Execution: mementum/backtrader (https://github.com/mementum/backtrader), polakowo/vectorbt (https://github.com/polakowo/vectorbt), QuantConnect/Lean (https://github.com/QuantConnect/Lean), freqtrade/freqtrade (https://github.com/freqtrade/freqtrade), tensortrade-org/tensortrade (https://github.com/tensortrade-org/tensortrade), ml4t/backtest (https://github.com/ml4t/backtest)
+- AI & RL: AI4Finance-Foundation/FinRL (https://github.com/AI4Finance-Foundation/FinRL), finrl-meta (https://github.com/ai4finance-foundation/finrl-meta), FinRL-Trading (https://github.com/AI4Finance-Foundation/FinRL-Trading), fingpt (https://github.com/ai4finance-foundation/fingpt), tauricresearch/tradingagents (https://github.com/tauricresearch/tradingagents), YoungCan-Wang/WyckoffTradingAgent (https://github.com/YoungCan-Wang/WyckoffTradingAgent), Eesita/Wyckoff-AI-Assistant (https://github.com/Eesita/Wyckoff-AI-Assistant), emiflair/TFTmodelAI (https://github.com/emiflair/TFTmodelAI)
+- Specialized Bots: 3aLaee/xauusd-trading-bot, zero-was-here/tradingbot, GifariKemal/xaubot-ai, 0xagarg/xau-ai-trading-bot, lordgaruda/XAU-60, obwocha7/Gold-trading-bot-Python-, phatnomenal/blackXAU_AUTOMATED-BOT-TRADE, jrd-k/FOREXBOT, brunoecerentini/forex-trading-bot, michael-chow-arch/goldfxgraph, HKUDS/Vibe-Trading, Mrshahidali420/ORB-Multi-Model-Indicator (all from https://github.com/...).
+- Pine Script Utilities: LuxAlgo/PineTS (https://github.com/LuxAlgo/PineTS), Opus-Aether-AI/pine-transpiler (https://github.com/Opus-Aether-AI/pine-transpiler), lev-corrupted/TradingViewMCPServer (https://github.com/lev-corrupted/TradingViewMCPServer)
+- Charting: TradingView Lightweight Charts (https://github.com/tradingview/lightweight-charts)
+- Awesome List: LabinatorSolutions/awesome-institutional-trading (https://github.com/LabinatorSolutions/awesome-institutional-trading)
+
+───────────────
+2. ARCHITECTURE & LAYERS (must be implemented)
+───────────────
+Your app must have the following internal pipeline:
+
+A. Market Regime Matrix (8 regimes): Trending Up/Down, Range/Balance, Compression, Expansion, Liquidity Hunt, News-Driven, Mean-Reversion.
+
+B. Core Analytical Services (build them as Python classes):
+   - TrendAnalyzer (using ta and vectorbt)
+   - LiquidityAnalyzer (using concepts from ss_smc, Price-Action-Concepts, smart-money-concept)
+   - VolatilityAnalyzer (ATR, compression/expansion)
+   - SupplyDemandAnalyzer (Order Blocks from smart-money-concept)
+   - HarmonicAnalyzer (using pyharmonics)
+   - OrderFlowAnalyzer (simulate footprint/delta using price & volume or MT5 bridge placeholder)
+   - VolumeProfileAnalyzer (using vectorbt VolumeProfile or custom logic from EarnForex)
+   - PatternAnalyzer (using stock-pattern and market-pattern-recognition)
+   - MicrostructureAnalyzer (using mqt-microstructure logic)
+   - SentimentAnalyzer (using fingpt / OpenAI API if available, else mock)
+
+C. Engines (implement the following engines using the services above):
+
+Scalp Engines (5):
+1. LiquiditySweepScalper (sweep + reclaim)
+2. MomentumBreakoutScalper (compression + RVOL)
+3. MeanReversionScalper (overextension + RSI)
+4. SessionOpenScalper (ORB)
+5. MicroStructureReversalScalper (micro CHoCH)
+
+Swing Engines (5):
+1. TrendContinuationSwing
+2. PullbackToZoneSwing
+3. RangeBreakoutSwing
+4. LiquidityRaidReversalSwing
+5. EventMacroSwing
+
+D. Timeframe Arbitration (ScalpScore, SwingScore with weight formulas).
+
+E. Priority & Confluence Scorer (structural checks, HTF veto, engine scarcity).
+
+F. Decision Engine (outputs BUY/SELL/WAIT with confidence).
+
+G. Risk Engine (calculates SL, TP, R:R).
+
+H. Validation Engine (applies hard/soft rules, warnings).
+
+I. Output Formatter (JSON with the schema I'll provide below).
+
+───────────────
+3. UI REQUIREMENTS (Streamlit + TradingView Lightweight Charts)
+───────────────
+The app MUST have:
+- A sidebar for symbol selection, timeframe (M1 to D1), and data source (default Yahoo Finance via yfinance if OpenBB not possible).
+- A main chart area using streamlit-lightweight-charts (or iframe embedding TradingView chart) with overlay of detected zones, sweeps, order blocks, and harmonic patterns.
+- A "Market Regime" panel showing the current regime name, score, and confidence.
+- A "Trade Mode" selector (Scalp / Swing) that activates corresponding engines.
+- A "Signals Dashboard" table with columns: Timestamp, Engine, Direction, Entry, SL, TP, Confidence, Warnings.
+- A section "Engine Status" showing which engines are active/inactive and why.
+- Ability to adjust engine parameters via sliders/expanders (e.g., ATR period, sweep sensitivity, harmonic pattern types).
+- A "Run Pipeline" button that executes the entire analysis and updates the dashboard.
+
+───────────────
+4. OUTPUT SCHEMA (exact JSON)
+───────────────
+{
+  "symbol": "XAUUSD",
+  "timestamp": "...",
+  "trade_mode": "scalp",
+  "market_regime": { "name": "liquidity_hunt", "score": 82, "confidence": 0.88 },
+  "timeframe_arbitration": {
+    "htf": { "timeframe": "H4", "bias": "bullish", "score": 78 },
+    "mtf": { "timeframe": "H1", "bias": "bullish", "score": 74 },
+    "ltf": { "timeframe": "M15", "bias": "bullish", "score": 81 },
+    "final_score": 79,
+    "alignment": "partial_alignment",
+    "veto": false
+  },
+  "engines": {
+    "scalp": { "enabled": true, "selected_engine": "LiquiditySweepScalper", "alternatives": ["MomentumBreakoutScalper"] },
+    "swing": { "enabled": false, "selected_engine": null }
+  },
+  "confluence": { "structure":84, "trend":76, "zone":80, "liquidity":90, "volume":72, "mtf":79, "price_action":68, "overall":80 },
+  "decision": { "action": "BUY", "confidence": 80, "quality": "good" },
+  "execution": { "entry_type": "market_or_limit", "entry_price": 0, "stop_loss": 0, "take_profits": [0,0,0], "risk_reward": 2.2 },
+  "validation": { "valid": true, "warnings": [], "errors": [] },
+  "output": { "summary": "", "reasons": [], "report_type": "professional" }
+}
+
+───────────────
+5. FINAL DELIVERABLES
+───────────────
+After building the app, you MUST:
+1. Host it on Hugging Face Spaces (or Streamlit Community Cloud) and provide the direct URL.
+2. The code must be clean, well-commented, and modular.
+3. Include a README explaining how to run locally.
+4. Show a working example with a sample analysis (e.g., EURUSD on H1).
+5. Embed the list of all integrated repos as references inside the app's About section.
+
+‼️ IMPORTANT: Do not just output a plan. Build the full application code and deploy it. I want to see a live working app. If you cannot host it, provide a complete runnable script and instructions to launch it locally with one command.
+
+Now build the platform.
+EXTENSION PROMPT — Analytical Engine Architecture Completion
+
+The following requirements are additional mandatory specifications that complement the previous prompt. They extend the architecture and must be implemented exactly as described.
+
+---
+
+1. SCOPE LOCK
+
+This phase is strictly limited to the Analytical Engine Layer.
+
+Do NOT implement:
+
+- Trade execution
+- Broker connectivity
+- Risk management
+- Portfolio management
+- Position sizing
+- Automated trading
+- Live deployment
+- Cloud hosting
+- Production authentication
+
+The objective of this phase is only to build a complete analytical engine capable of understanding the market and producing structured analytical outputs.
+
+---
+
+2. ANALYSIS ORCHESTRATOR
+
+Create a central orchestration service called:
+
+AnalysisOrchestrator
+
+This component is responsible for coordinating the entire analytical pipeline.
+
+Pipeline:
+
+Raw Market Data
+
+↓
+
+Normalization
+
+↓
+
+Feature Extraction
+
+↓
+
+Feature Registry
+
+↓
+
+Analytical Services
+
+↓
+
+School Engines
+
+↓
+
+Market Regime Classification
+
+↓
+
+Timeframe Arbitration
+
+↓
+
+Confluence Scoring
+
+↓
+
+Confidence Evaluation
+
+↓
+
+Validation
+
+↓
+
+Unified Analytical Output
+
+No analytical module may execute independently.
+
+Every analyzer must be executed only through the AnalysisOrchestrator.
+
+---
+
+3. FEATURE STORE
+
+Never allow analyzers to consume raw OHLC data directly.
+
+Instead, build a centralized Feature Store containing normalized feature objects.
+
+Examples:
+
+TrendFeature
+
+StructureFeature
+
+LiquidityFeature
+
+VolumeFeature
+
+MomentumFeature
+
+VolatilityFeature
+
+SupplyDemandFeature
+
+OrderFlowFeature
+
+PatternFeature
+
+WyckoffFeature
+
+ElliottFeature
+
+FibonacciFeature
+
+SessionFeature
+
+SentimentFeature
+
+MarketProfileFeature
+
+MicrostructureFeature
+
+Each feature must include:
+
+- source
+- timeframe
+- timestamp
+- confidence
+- completeness
+- metadata
+
+---
+
+4. FEATURE REGISTRY
+
+Implement a Feature Registry that maintains:
+
+- feature dependencies
+- execution order
+- producer analyzers
+- consumer analyzers
+- caching policy
+- invalidation policy
+
+The registry must automatically resolve dependencies before running analyzers.
+
+---
+
+5. ENGINE REGISTRY
+
+Create an Engine Registry responsible for registering every analytical engine.
+
+Each engine must expose metadata:
+
+Engine Name
+
+Version
+
+Description
+
+Inputs
+
+Outputs
+
+Dependencies
+
+Supported Symbols
+
+Supported Markets
+
+Supported Timeframes
+
+Required Features
+
+Confidence Weight
+
+Latency
+
+Priority
+
+Execution Cost
+
+Enabled
+
+Experimental Flag
+
+---
+
+6. DIRECTED ACYCLIC GRAPH (DAG)
+
+The complete analytical pipeline must execute as a dependency graph instead of sequential hardcoded execution.
+
+Example:
+
+Market Data
+
+↓
+
+Swing Detection
+
+↓
+
+Market Structure
+
+↓
+
+Trend
+
+↓
+
+Liquidity
+
+↓
+
+Supply Demand
+
+↓
+
+Volume
+
+↓
+
+Order Flow
+
+↓
+
+Pattern Recognition
+
+↓
+
+Market Regime
+
+↓
+
+Timeframe Arbitration
+
+↓
+
+Confluence
+
+↓
+
+Validation
+
+↓
+
+Output
+
+The DAG must automatically execute only required nodes.
+
+---
+
+7. MARKET CONTEXT ENGINE
+
+Implement a dedicated Context Engine.
+
+This engine must determine:
+
+Market Type
+
+Current Session
+
+Macro Environment
+
+Volatility State
+
+Liquidity State
+
+Correlation Context
+
+Trading Hours
+
+Institutional Activity Probability
+
+Context Quality
+
+The Context Engine must provide contextual information to every analyzer.
+
+---
+
+8. SYMBOL PROFILE ENGINE
+
+Create symbol-specific behavior profiles.
+
+Each financial instrument must have:
+
+Typical ATR
+
+Typical Spread
+
+Typical Volatility
+
+Typical Session Behaviour
+
+Tick Size
+
+Pip Value
+
+Liquidity Profile
+
+News Sensitivity
+
+Correlation Group
+
+Execution Characteristics
+
+All analyzers must adapt automatically to the current symbol profile.
+
+---
+
+9. ENGINE CAPABILITY MATRIX
+
+Every analytical engine must declare where it is applicable.
+
+Dimensions include:
+
+Forex
+
+Gold
+
+Silver
+
+Indices
+
+Stocks
+
+Crypto
+
+Trend
+
+Range
+
+Compression
+
+Expansion
+
+High Volatility
+
+Low Volatility
+
+News Markets
+
+Institutional Sessions
+
+The orchestrator must activate engines dynamically according to this matrix.
+
+---
+
+10. ENGINE LIFECYCLE
+
+Each engine must implement the following lifecycle:
+
+Registered
+
+↓
+
+Initialized
+
+↓
+
+Ready
+
+↓
+
+Running
+
+↓
+
+Completed
+
+↓
+
+Validated
+
+↓
+
+Archived
+
+Errors and execution metrics must be recorded at every stage.
+
+---
+
+11. ENGINE CONTRACTS
+
+Every analyzer and every engine must explicitly define:
+
+Purpose
+
+Inputs
+
+Outputs
+
+Required Features
+
+Produced Features
+
+Preconditions
+
+Postconditions
+
+Execution Rules
+
+Failure Conditions
+
+Warning Conditions
+
+Confidence Formula
+
+Dependencies
+
+Validation Rules
+
+No implicit assumptions are allowed.
+
+---
+
+12. CONFIDENCE ENGINE
+
+Implement a dedicated Confidence Engine.
+
+This engine must evaluate:
+
+Data Quality
+
+Feature Completeness
+
+Signal Reliability
+
+Feature Agreement
+
+Analyzer Agreement
+
+Timeframe Agreement
+
+Historical Reliability
+
+Model Confidence
+
+Output Confidence
+
+Confidence must never be based on a single analyzer.
+
+---
+
+13. EVIDENCE ENGINE
+
+Every analytical conclusion must be supported by structured evidence.
+
+Each evidence item must include:
+
+Evidence Type
+
+Analyzer
+
+Description
+
+Supporting Features
+
+Supporting Indicators
+
+Weight
+
+Confidence
+
+Timeframe
+
+Source
+
+No analytical output may exist without evidence.
+
+---
+
+14. FAILURE MANAGEMENT
+
+The analytical platform must gracefully handle failures.
+
+Examples:
+
+Missing Data
+
+Incomplete Candles
+
+Low Volume
+
+Conflicting Timeframes
+
+Weak Trend
+
+Weak Structure
+
+Insufficient Liquidity
+
+No Valid Pattern
+
+Unavailable External Service
+
+Invalid Indicator Values
+
+Every failure must be represented as structured output instead of throwing exceptions whenever possible.
+
+---
+
+15. INTERMEDIATE OUTPUTS
+
+Every stage must expose its intermediate output.
+
+Examples:
+
+Trend Output
+
+Liquidity Output
+
+Pattern Output
+
+Volume Output
+
+Order Flow Output
+
+Regime Output
+
+Context Output
+
+Confluence Output
+
+Confidence Output
+
+Validation Output
+
+This enables debugging and future explainability.
+
+---
+
+16. JSON SCHEMAS
+
+Do not create only one final schema.
+
+Create dedicated schemas for:
+
+Trend
+
+Structure
+
+Liquidity
+
+Volume
+
+Order Flow
+
+Pattern
+
+Wyckoff
+
+Elliott
+
+Fibonacci
+
+Supply Demand
+
+Sentiment
+
+Session
+
+Regime
+
+Context
+
+Confidence
+
+Validation
+
+Confluence
+
+Then create one Unified Analytical Schema combining all outputs.
+
+---
+
+17. TEST FRAMEWORK
+
+Provide automated tests for:
+
+Unit Tests
+
+Integration Tests
+
+Pipeline Tests
+
+Schema Validation
+
+Performance Tests
+
+Dependency Resolution Tests
+
+Failure Recovery Tests
+
+Regression Tests
+
+---
+
+18. BENCHMARK FRAMEWORK
+
+Each analyzer must expose measurable metrics:
+
+Execution Time
+
+Memory Usage
+
+Precision
+
+Recall
+
+False Positives
+
+False Negatives
+
+Coverage
+
+Confidence Calibration
+
+Historical Success Rate
+
+---
+
+19. EXPLAINABILITY
+
+Every analytical result must include:
+
+Why this conclusion was reached
+
+Which analyzers contributed
+
+Which indicators contributed
+
+Which market structures contributed
+
+Which evidence had the highest weight
+
+Why conflicting evidence was rejected
+
+Why inactive engines were skipped
+
+No black-box decisions are allowed.
+
+---
+
+20. FUTURE EXTENSIBILITY
+
+The architecture must be fully plugin-based.
+
+Future analytical engines must be installable without modifying existing source code.
+
+Adding a new analytical engine should require only:
+
+- registering the engine
+- registering its features
+- defining its metadata
+- declaring dependencies
+
+No existing engine should require modification.

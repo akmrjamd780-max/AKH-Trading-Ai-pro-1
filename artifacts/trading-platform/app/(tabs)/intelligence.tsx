@@ -25,6 +25,8 @@ import { formatPrice } from "@/lib/format";
 import type { MarketSymbol, Signal, SignalState, Timeframe, TradingMode } from "@/lib/types";
 import { IndicatorReading } from "@/lib/indicators_advanced";
 import { symbolMeta } from "@/lib/symbols";
+import { useAnalytics, getTopSignal, getRegimeLabel, getQualityLabel } from "@/lib/useAnalytics";
+import { AnalysisPayload } from "@/lib/analyticsApi";
 
 // ── Constants ───────────────────────────────────────────────────────────────
 
@@ -189,6 +191,11 @@ export default function IntelligenceScreen() {
 
   const liveQ = useLivePrice(symbol);
   const livePrice = liveQ?.price ?? symbolMeta(symbol).basePrice;
+
+  // ── Backend Analytics ───────────────────────────────────────────────────
+  const tradeMode: "scalp" | "swing" = mode === "Scalp Fast" || mode === "Balanced" || mode === "Day" ? "scalp" : "swing";
+  const { data: analyticsData, refresh: refreshAnalytics } = useAnalytics(symbol, tf, tradeMode, true);
+  const topSignal = getTopSignal(analyticsData);
 
   // ── Run all timeframe analyses ─────────────────────────────────────────
   const runAllTfs = useCallback(async (sym: MarketSymbol) => {
@@ -464,6 +471,88 @@ export default function IntelligenceScreen() {
       </View>
 
       <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false}>
+
+        {/* Section: Backend Analytics Panel */}
+        {analyticsData && (
+          <View style={{ marginHorizontal: 10, marginTop: 10, padding: 12, borderRadius: 14, backgroundColor: c.card, borderWidth: 1.5, borderColor: c.primary + "30" }}>
+            <View style={{ flexDirection: isRTL ? "row-reverse" : "row", alignItems: "center", gap: 8, marginBottom: 10 }}>
+              <View style={{ width: 28, height: 28, borderRadius: 8, backgroundColor: c.primary + "18", alignItems: "center", justifyContent: "center" }}>
+                <Feather name="cpu" size={14} color={c.primary} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: c.foreground, fontFamily: "Inter_700Bold", fontSize: 12 }}>
+                  {language === "ar" ? "المحركات الذكية" : "AI Engine Output"}
+                </Text>
+                <Text style={{ color: c.mutedForeground, fontSize: 8, marginTop: 1 }}>
+                  {getRegimeLabel(analyticsData.market_regime.name, language as "en" | "ar")} · {getQualityLabel(analyticsData.decision.quality, language as "en" | "ar")}
+                </Text>
+              </View>
+              <Pressable onPress={refreshAnalytics} style={{ padding: 4 }}>
+                <Feather name="refresh-cw" size={12} color={c.primary} />
+              </Pressable>
+            </View>
+
+            {/* Decision badge */}
+            <View style={{ flexDirection: isRTL ? "row-reverse" : "row", alignItems: "center", gap: 8, marginBottom: 10 }}>
+              <View style={{ flex: 1, padding: 8, borderRadius: 10, backgroundColor: analyticsData.decision.action === "BUY" ? c.bullish + "18" : analyticsData.decision.action === "SELL" ? c.bearish + "18" : c.muted + "40", borderWidth: 1, borderColor: analyticsData.decision.action === "BUY" ? c.bullish + "40" : analyticsData.decision.action === "SELL" ? c.bearish + "40" : c.border, alignItems: "center" }}>
+                <Text style={{ color: analyticsData.decision.action === "BUY" ? c.bullish : analyticsData.decision.action === "SELL" ? c.bearish : c.mutedForeground, fontFamily: "Inter_700Bold", fontSize: 14 }}>
+                  {analyticsData.decision.action}
+                </Text>
+                <Text style={{ color: c.mutedForeground, fontSize: 8 }}>
+                  {analyticsData.decision.confidence}% · {getQualityLabel(analyticsData.decision.quality, language as "en" | "ar")}
+                </Text>
+              </View>
+              {topSignal && (
+                <View style={{ flex: 1, padding: 8, borderRadius: 10, backgroundColor: c.card, borderWidth: 1, borderColor: c.border, alignItems: "center" }}>
+                  <Text style={{ color: c.foreground, fontFamily: "Inter_700Bold", fontSize: 11 }}>
+                    {topSignal.engine.replace(/([A-Z])/g, " $1").trim()}
+                  </Text>
+                  <Text style={{ color: c.mutedForeground, fontSize: 8 }}>
+                    {language === "ar" ? "أفضل محرك" : "Top Engine"} {topSignal.confidence}%
+                  </Text>
+                </View>
+              )}
+            </View>
+
+            {/* Confluence */}
+            <Text style={{ color: c.foreground, fontFamily: "Inter_700Bold", fontSize: 10, marginBottom: 6 }}>
+              {language === "ar" ? "درجات التوافق" : "Confluence"}
+            </Text>
+            <View style={{ flexDirection: isRTL ? "row-reverse" : "row", gap: 6, marginBottom: 8 }}>
+              {[
+                { label: language === "ar" ? "هيكل" : "Struct", value: analyticsData.confluence.structure, color: "#8B5CF6" },
+                { label: language === "ar" ? "ترند" : "Trend", value: analyticsData.confluence.trend, color: "#3B82F6" },
+                { label: language === "ar" ? "منطقة" : "Zone", value: analyticsData.confluence.zone, color: "#10B981" },
+                { label: "MTF", value: analyticsData.confluence.mtf, color: "#06B6D4" },
+                { label: "PA", value: analyticsData.confluence.price_action, color: "#EC4899" },
+              ].map((b) => (
+                <View key={b.label} style={{ flex: 1, alignItems: "center" }}>
+                  <View style={{ width: 32, height: 32, borderRadius: 16, borderWidth: 3, borderColor: b.color, alignItems: "center", justifyContent: "center" }}>
+                    <Text style={{ color: b.color, fontFamily: "Inter_700Bold", fontSize: 9 }}>{Math.round(b.value)}</Text>
+                  </View>
+                  <Text style={{ color: c.mutedForeground, fontSize: 7, marginTop: 2 }}>{b.label}</Text>
+                </View>
+              ))}
+            </View>
+
+            {/* Overall */}
+            <View style={{ flexDirection: isRTL ? "row-reverse" : "row", alignItems: "center", gap: 6, padding: 8, borderRadius: 8, backgroundColor: c.primary + "10" }}>
+              <View style={{ width: 36, height: 36, borderRadius: 18, borderWidth: 3, borderColor: analyticsData.confluence.overall > 60 ? c.bullish : analyticsData.confluence.overall < 40 ? c.bearish : c.mutedForeground, alignItems: "center", justifyContent: "center" }}>
+                <Text style={{ color: analyticsData.confluence.overall > 60 ? c.bullish : analyticsData.confluence.overall < 40 ? c.bearish : c.mutedForeground, fontFamily: "Inter_700Bold", fontSize: 11 }}>
+                  {Math.round(analyticsData.confluence.overall)}
+                </Text>
+              </View>
+              <Text style={{ color: c.foreground, fontFamily: "Inter_700Bold", fontSize: 11 }}>
+                {language === "ar" ? "التوافق الشامل" : "Overall Confluence"}
+              </Text>
+              <View style={{ flex: 1, alignItems: "flex-end" }}>
+                <Text style={{ color: c.mutedForeground, fontSize: 8 }}>
+                  {analyticsData.validation.valid ? (language === "ar" ? "مصادقة" : "Valid") : (language === "ar" ? "تحذير" : "Warning")}
+                </Text>
+              </View>
+            </View>
+          </View>
+        )}
 
         {/* Section 3: Overall Weighting Card */}
         {overallWeight && (
