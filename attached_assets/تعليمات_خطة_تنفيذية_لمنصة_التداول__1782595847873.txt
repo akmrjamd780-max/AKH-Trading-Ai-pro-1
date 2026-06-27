@@ -1,0 +1,360 @@
+أنت مطوّر خبير تقوم بتعديل وتطوير منصة تداول فنية قائمة مبنية من الصفر. التعليمات التالية هي أوامر تنفيذية صارمة، يجب الالتزام بها بدقة دون حذف أو تجاهل أي تفصيل، ودون حذف أي مكون من المنصة الحالية ما لم يتعارض صراحة مع التعليمات الجديدة.
+
+---
+
+🔷 1. السياق والمنصة الحالية
+
+لديك منصة تداول فنية مبنية بتقنيات ويب حديثة (React Frontend + Python FastAPI Backend) وتحتوي على 5 تبويبات رئيسية:
+
+1. الرئيسية (Dashboard)
+2. الشارت (Chart)
+3. التحليل (Analysis)
+4. المحركات (Engines)
+5. المساعد الذكي (AI Chat)
+
+المنصة تعمل حالياً ولها واجهة أمامية وخلفية. مهمتك هي تعديل المنصة الحالية وإضافة التحسينات والميزات الجديدة الموضحة أدناه، مع الحفاظ الكامل على التصميم والهيكل الحاليين إلا إذا تعارض مع المتطلبات الجديدة.
+
+---
+
+🔷 2. المتطلبات العامة والتوجيهات الصارمة
+
+· لا تحذف أي تبويب أو مكون موجود مسبقاً. أضف فقط أو عدّل حسب التعليمات.
+· يجب دمج المشاريع مفتوحة المصدر المذكورة لاحقاً كمكتبات أو خدمات داخل المنصة.
+· يجب تحويل أي مؤشرات أو استراتيجيات مكتوبة لـ MT4/MT5 أو Pine Script إلى Python/JavaScript لتشتغل محلياً دون الحاجة إلى منصة MT5 أو TradingView خارجي.
+· استخدم روابط المستودعات المرفقة للحصول على الكود المصدري وفهم المنطق ثم أعد تنفيذه أو غلّفه داخل المنصة.
+· كل الخدمات يجب أن تتواصل عبر REST API و WebSocket و Redis Pub/Sub.
+· الشارت مبني على مكتبة TradingView Charting Library مع Datafeed API مخصص.
+· التصميم الأمامي يجب أن يكون متجاوباً وعصرياً (Dark Theme يفضل).
+· جميع الأزرار والقوائم والتبويبات المذكورة يجب أن تنشأ وتبرمج.
+
+---
+
+🔷 3. التعديلات المطلوبة لكل تبويب
+
+🟢 3.1 تبويب الرئيسية (Dashboard)
+
+التعديلات:
+
+· حذف قسم التنبيهات من المحتوى الرئيسي.
+· إعادة ترتيب المكونات إلى 3 أقسام:
+  · ملخص السوق: بطاقات أسعار الأصول الرئيسية (XAUUSD, EURUSD, BTCUSD, US30) تجلب من خدمة OpenBB أو مصدر بيانات. اعرض السعر الحالي والتغير واتجاه RSI/MACD مختصر.
+  · توقعات السوق: بطاقات تظهر النطاق المتوقع للجلسة القادمة لكل أصل، والاتجاه المرجح، ونسبة الثقة. تجلب من خدمة تستخدم TFTmodelAI أو نموذج توقع مشابه.
+  · أخبار السوق: قائمة بآخر العناوين الاقتصادية مع تحليل تأثيرها، تجلب من fingpt أو خدمة تحليل أخبار مدمجة.
+· أيقونة التنبيهات 🔔:
+  · توضع في الشريط العلوي (Header) بجانب التبويبات.
+  · عند النقر تفتح لوحة جانبية (Sidebar) أو قائمة منسدلة تعرض أحدث التنبيهات الواردة من المحركات والبوتات.
+  · التنبيهات تأتي من python-telegram-bot عبر WebSocket، ويُحفظ سجلها.
+· أداء المحركات النشطة: شريط بطاقات صغيرة في الأسفل يلخص حالة كل محرك (نشط/متوقف)، عدد الصفقات اليوم، نسبة الربح.
+
+---
+
+📊 3.2 تبويب الشارت (Chart)
+
+التعديلات الرئيسية:
+
+· أضف زر 🖼️ قائمة المؤشرات في شريط الأدوات العلوي للشارت.
+· عند النقر عليه تظهر نافذة منبثقة (Modal) بعنوان "إدارة المؤشرات"، مقسمة إلى 3 تبويبات فرعية:
+  · جميع المؤشرات
+  · ⭐ المفضلة
+  · 🚫 المعطلة نهائياً
+· كل مؤشر في القائمة له 4 أزرار:
+  · تفعيل/تعطيل (Toggle Switch)
+  · رسم/إلغاء (يُظهر أو يُخفي المؤشر على الشارت)
+  · ⚙️ إعدادات (ينقلك إلى صفحة إعدادات المؤشر)
+  · ⭐ مفضلة (إضافة/إزالة من المفضلة وحفظ في localStorage)
+· عند النقر على ⚙️ إعدادات، تفتح نافذة إعدادات ذلك المؤشر تسمح بتعديل:
+  · الفترة (Period)
+  · الألوان (خطوط، خلفية)
+  · نوع العرض (خط، مدرج تكراري، أشكال...)
+  · وحفظ الإعدادات.
+· أسفل الشارت، أضف شريط "المؤشرات النشطة" يعرض المؤشرات المفعلة حالياً مع أزرار: [إلغاء الرسم] [⚙️] [تعطيل].
+· أضف مربعين أسفل الشارت مباشرة (فوق شريط المؤشرات النشطة):
+  · مربع مناطق العرض والطلب: يستخرج من بيانات ss_smc أو مؤشرات SMC، ويُصنف كل منطقة (Order Block) حسب قوتها:
+    · 📗 قوية جداً (تم اختبارها أكثر من 3 مرات أو حجم كبير)
+    · 📘 جيدة (اختبار 1-2 مرات)
+    · 📙 ضعيفة (لم تُختبر بعد)
+      يعرض السعر ونوع الكتلة (طلب/عرض) والقوة.
+  · مربع مستويات الدعم والمقاومة: يحسب من القمم والقيعان المحلية أو من مؤشرات خاصة، ويصنف:
+    · 🟢 قوية جداً
+    · 🟡 جيدة
+    · 🔴 ضعيفة
+      مع السعر.
+
+المؤشرات الواجب تضمينها (كل منها يحسب في الخلفية عبر خدمة المؤشرات):
+
+المؤشر المستودع المستخدم ملاحظة
+RSI, MACD, Bollinger, ATR, EMA, SMA ta (bukosabino) مكتبة Python
+Order Blocks, FVG, Breaker, Liquidity Levels ss_smc (sailoo121) تحويل النتائج إلى shapes
+Fair Value Gaps (FVG) mt5-fvg-ind (rpanchyk), fvg_pinescript (sonnyparlin) يُعاد تنفيذ المنطق
+Harmonic Patterns (Gartley, Bat, Crab...) pyharmonics (niall-oc) نقاط XABCD
+Volume Profile Volume-Profile (EarnForex) تنفيذ Python
+Market Profile / TPO MarketProfile (EarnForex) تنفيذ Python
+أنماط الشموع (Engulfing, Doji, Hammer...) stock-pattern (BennyThadikaran) أيقونات على الشارت
+Footprint / Order Flow MT5-OrderFlow-Footprint-Engine (Vandoriz) بيانات دلتا
+ORB (Opening Range Breakout) ORB-Multi-Model-Indicator (Mrshahidali420) خطوط أفقية
+Smart Money Concepts (Pine Script) smart-money-concepts (joshyattridge) إما تحويله أو استخدامه كمرجع
+
+آلية الرسم:
+
+· كل مؤشر يُعيد JSON يحتوي على كائنات drawing (type, coordinates, style).
+· الواجهة تستخدم createStudy أو createMultipointShape لرسمها.
+· التحديثات الحية عبر WebSocket.
+
+---
+
+⚙️ 3.3 تبويب المحركات والبوتات (Engines)
+
+تغييرات هيكلية:
+
+· أضف تبويبين فرعيين علويين:
+  · 🧠 المحركات
+  · 🤖 البوتات
+· كلا التبويبين لهما نفس التصميم والوظائف (بطاقات محركات).
+
+تصميم بطاقة المحرك/البوت:
+
+· اسم المحرك (مثلاً "SMC Hunter").
+· حالة (🟢 نشط / 🔴 متوقف).
+· الأصل والفريم (أو الفريمات) الذي يعمل عليه.
+· الترجيح العام: ⬆️ صاعد / ⬇️ هابط / ➖ محايد.
+· آخر إشارة: نوع (شراء/بيع)، سعر الدخول، الوقف، الأهداف (حتى 3 أهداف أو أكثر).
+· زر 🔍 عرض التفاصيل: يفتح نافذة أو قسم يشرح أسباب الإشارة بالتفصيل (مثال: كسر هيكل، FVG، توافق هارمونيك، إلخ).
+· زر تشغيل/إيقاف، وزر ⚙️ إعدادات.
+
+المحركات التي يجب بناؤها (كل منها يغلف المستودع المذكور):
+
+المحرك المستودع المغلف قدرة الرسم على الشارت
+SMC Engine MT5-SMC-trading-bot (KVignesh122) + ss_smc + ict-ea ✅ يرسم Order Blocks, FVG, دخول/وقف/هدف
+Harmonic Engine HarmonicPatterns (djoffrey) + pyharmonics ✅ يرسم أضلع النموذج ونسب فيبو
+Wyckoff Engine WyckoffTradingAgent (YoungCan-Wang) + Wyckoff-AI-Assistant ✅ يرسم مراحل السوق ومستويات
+FinRL Engine FinRL-Trading + FinRL ⚠️ إشارات فقط
+Freqtrade Engine freqtrade ⚠️ إشارات فقط
+ICT Engine ict-ea (darula-hpp) ✅ يرسم FVG, Order Blocks
+XAU Scalper XAU-60 (lordgaruda) أو غيره من بوتات الذهب ⚠️ إشارات فقط
+Forex General Bot FOREXBOT (jrd-k) أو forex-trading-bot ⚠️ إشارات فقط
+AI XAU Bot xaubot-ai (GifariKemal) أو xau-ai-trading-bot ⚠️ إشارات فقط
+
+تفعيل الرسم من المحركات:
+
+· في إعدادات كل محرك، أضف خيار "رسم تفاصيل المحرك على الشارت" (Checkbox).
+· عند تفعيله، يقوم المحرك بإرسال drawing events عبر WebSocket إلى الشارت.
+· المحركات التي تدعم الرسم ستُظهر مناطقها مباشرة على الشارت (Order Blocks، نماذج هارمونيك، خطوط الدعم/المقاومة).
+
+إدارة الفريمات:
+
+· عند إعداد المحرك، يمكن اختيار عدة فريمات (Multi-Select: 1M, 5M, 15M, 1H, 4H, 1D).
+· عند الاختبار أو عرض السجل، يمكن فلترة السجل حسب الفريم.
+
+سجل الإشارات:
+
+· جدول بجميع الإشارات السابقة مع:
+  · الوقت، الأصل، الفريم، نوع الصفقة، الدخول، الوقف، الأهداف (TP1, TP2, TP3)، نتيجة الصفقة (ربح/خسارة)، الأهداف المحققة.
+· إمكانية الفلترة حسب الفريم (الكل، أو فريم محدد).
+
+---
+
+🔬 3.4 تبويب التحليل (Analysis)
+
+إعادة هيكلة كاملة مع 5 أقسام فرعية (تبويبات داخلية):
+
+أ) اختبار (Backtest)
+
+· اختيار أصل واحد (من قائمة منسدلة).
+· تحديد فترة الاختبار (من تاريخ إلى تاريخ).
+· اختيار العناصر المراد اختبارها (يمكن اختيار عدة عناصر معاً):
+  · محركات: قائمة منسدلة متعددة الاختيار (SMC Hunter, Harmonic EA, Wyckoff...)
+  · مؤشرات: قائمة منسدلة متعددة (RSI + Order Blocks, MACD + FVG...)
+  · استراتيجيات: استراتيجيات محددة (مثل PineScript-SMC-Strategy محولة)
+· زر تشغيل الاختبار.
+· النتائج:
+  · النتيجة العامة المجمعة: إجمالي الصفقات، الصفقات الرابحة، الخاسرة، نسبة الربح، نسبة تحقيق TP1, TP2, TP3، أقصى انخفاض، نسبة شارب.
+  · نتائج كل عنصر منفصلة: جدول أو بطاقات لكل محرك/مؤشر/استراتيجية مع تفصيل عدد الصفقات، نسب النجاح، وتحقيق كل هدف (TP1 محقق X%، TP2 محقق Y%...).
+
+الخدمة الخلفية: تستخدم vectorbt و backtrader لتشغيل الباك تيست.
+
+ب) فحص (Screening)
+
+· اختيار الأصل والفريم.
+· قائمة منسدلة لاختيار معايير الفحص: الكل، أو معايير SMC فقط، أو هارمونيك فقط، أو مجموعة محددة (Checkboxes).
+· زر تشغيل الفحص.
+· النتيجة: عرض توصية مجمعة (شراء/بيع/محايد) مع ذكر عدد المعايير المؤيدة، وتحليل كل معيار (مثلاً: SMC يشير لشراء، RSI متشبع بيعي، هارمونيك نموذج صاعد مكتمل...).
+
+الخدمة الخلفية: تستخدم SMC-Screener ومؤشرات أخرى لتحليل الأصل.
+
+ج) توقعات
+
+· عرض النطاق السعري المتوقع للجلسة القادمة للأصل المختار (من TFTmodelAI أو نموذج مشابه)، مع اتجاه مرجح ونسبة ثقة.
+
+د) معنويات
+
+· تحليل آخر الأخبار الاقتصادية للأصل المختار وعرض التأثير المتوقع (من fingpt).
+
+هـ) تدريب
+
+· واجهة لتدريب نماذج تعلم معزز باستخدام FinRL و finrl-meta و tensortrade.
+· يمكن تحميل نموذج مدرب وتصديره لاستخدامه في محرك FinRL.
+
+---
+
+🤖 3.5 تبويب المساعد الذكي (AI Chat)
+
+تحسينات:
+
+· المساعد مبني على fingpt (أو أي LLM).
+· يتلقى سياقاً يشمل:
+  · المؤشرات النشطة على الشارت الحالي.
+  · إشارات المحركات المفعّلة.
+  · تحليل Wyckoff-AI-Assistant.
+· يمكنه الإجابة عن أسئلة مثل "حلل XAUUSD" أو "ما توصيتك لزوج EURUSD؟" مع تفصيل الأسباب.
+· في كل رد، أضف زرين:
+  · 📊 عرض على الشارت: يأخذ المناطق المذكورة ويرسمها على الشارت وينتقل لتبويب الشارت.
+  · 📋 نسخ إلى المحركات: ينشئ محركاً جديداً أو يضبط محركاً موجوداً بناءً على توصية المساعد.
+· يمكن ربط TradingViewMCPServer ليقرأ المساعد بيانات الشارت مباشرة.
+
+---
+
+🔷 4. أوامر تحويل مؤشرات MT4/MT5 و Pine Script إلى Python/JS
+
+صرامة: لا يجوز الاعتماد على منصة MT5 أو TradingView الخارجية. كل المؤشرات يجب أن تعمل محلياً في الخلفية (Python) أو الواجهة (JS).
+
+· استخدم pine-transpiler (Opus-Aether-AI) لتحويل أي كود Pine Script (مثل استراتيجيات SMC أو مؤشرات الهارمونيك) إلى Python أو JavaScript.
+· استخدم PineTS (LuxAlgo) لتشغيل مؤشرات Pine Script المحولة في الواجهة الأمامية مباشرة إن لزم.
+· لمؤشرات MT5 (مثل mt5-fvg-ind, Smart-Money-Concepts-indicator-MT5, Volume-Profile, MarketProfile):
+  · اقرأ الكود المصدري من المستودع (مكتوب بلغة MQL5).
+  · افهم المنطق الرياضي والحسابات.
+  · أعد تنفيذ نفس المنطق في Python داخل ملفات خدمة المؤشرات (classic.py, smc.py, volume_profile.py, market_profile.py).
+· النتيجة: جميع المؤشرات تُحسب محلياً في الخلفية وتُرسل للواجهة بصيغة JSON موحدة، بدون أي اتصال خارجي.
+
+---
+
+🔷 5. المستودعات الكاملة وروابطها مع مكان استخدامها
+
+```
+# 1. مكتبات التحليل الفني العامة
+- ta: https://github.com/bukosabino/ta  (خدمة المؤشرات - classic.py)
+
+# 2. مفاهيم المال الذكي / ICT
+- smart-money-concepts: https://github.com/joshyattridge/smart-money-concepts (مرجع/تحويل للشارت)
+- Smart-Money-Concepts-indicator-MT5: https://github.com/VelmoPk/Smart-Money-Concepts-indicator-MT5 (تحويل للمنصة)
+- ss_smc: https://github.com/sailoo121/ss_smc (خدمة المؤشرات - smc.py)
+- smart-money-concept: https://github.com/Prasad1612/smart-money-concept (مرجع)
+- SMC-Screener: https://github.com/Prasad1612/SMC-Screener (خدمة التحليل - فحص)
+- Price-Action-Concepts: https://github.com/KanekiCraynet/Price-Action-Concepts (منطق محركات SMC)
+- mt5-fvg-ind: https://github.com/rpanchyk/mt5-fvg-ind (تحويل للشارت)
+- fvg_pinescript: https://github.com/sonnyparlin/fvg_pinescript (تحويل أو استخدام)
+- Smart-Money-Concepts (GeneralTradingSarl): https://github.com/GeneralTradingSarl/Smart-Money-Concepts (خوارزميات لمحرك SMC)
+- PineScript-SMC-Strategy: https://github.com/tsunafire/PineScript-SMC-Strategy (تحويل إلى محرك)
+- MT5-SMC-trading-bot: https://github.com/KVignesh122/MT5-SMC-trading-bot (محرك SMC)
+- ict-ea: https://github.com/darula-hpp/ict-ea (محرك ICT)
+
+# 3. تدفق الأوامر والبصمة
+- MT5-OrderFlow-Footprint-Engine: https://github.com/Vandoriz/MT5-OrderFlow-Footprint-Engine (خدمة المؤشرات - footprint.py)
+- OrderFlowMap: https://github.com/Azhagesan-dev/OrderFlowMap (مرجع)
+- mqt-microstructure: https://github.com/gregorian-09/mqt-microstructure (خدمة التحليل)
+
+# 4. الحجم وملف السوق
+- Volume-Profile: https://github.com/EarnForex/Volume-Profile (تحويل إلى Python - volume_profile.py)
+- MarketProfile: https://github.com/EarnForex/MarketProfile (تحويل إلى Python - market_profile.py)
+
+# 5. الأنماط السعرية والهارمونيك
+- stock-pattern: https://github.com/BennyThadikaran/stock-pattern (خدمة المؤشرات - patterns.py)
+- market-pattern-recognition: https://github.com/anupama-srivastava/market-pattern-recognition (مرجع)
+- pinescript-harmonic-detector: https://github.com/luckyJeffy/pinescript-harmonic-detector (تحويل أو مرجع)
+- pyharmonics: https://github.com/niall-oc/pyharmonics (خدمة المؤشرات - harmonics.py + محرك هارمونيك)
+- HarmonicPatterns: https://github.com/djoffrey/HarmonicPatterns (محرك هارمونيك)
+
+# 6. أطر الاختبار الخلفي والتداول
+- backtrader: https://github.com/mementum/backtrader (خدمة التحليل - باك تيست)
+- vectorbt: https://github.com/polakowo/vectorbt (خدمة التحليل - تحسين)
+- Lean: https://github.com/QuantConnect/Lean (اختياري)
+- freqtrade: https://github.com/freqtrade/freqtrade (محرك Freqtrade)
+- tensortrade: https://github.com/tensortrade-org/tensortrade (تدريب RL)
+- backtest (ml4t): https://github.com/ml4t/backtest (مساعد)
+- TradingBot: https://github.com/Gifted87/TradingBot (محرك إضافي)
+
+# 7. الذكاء الاصطناعي والتعلم المعزز
+- FinRL: https://github.com/AI4Finance-Foundation/FinRL (تدريب وكلاء)
+- finrl-meta: https://github.com/ai4finance-foundation/finrl-meta (بيئات تدريب)
+- FinRL-Trading: https://github.com/AI4Finance-Foundation/FinRL-Trading (محرك RL)
+- fingpt: https://github.com/ai4finance-foundation/fingpt (مساعد + تحليل أخبار)
+- tradingagents: https://github.com/tauricresearch/tradingagents (مرجع)
+- Wyckoff-AI-Assistant: https://github.com/Eesita/Wyckoff-AI-Assistant (مساعد + محرك)
+- WyckoffTradingAgent: https://github.com/YoungCan-Wang/WyckoffTradingAgent (محرك وايكوف)
+- TFTmodelAI: https://github.com/emiflair/TFTmodelAI (توقعات)
+- goldfxgraph: https://github.com/michael-chow-arch/goldfxgraph (مرجع)
+
+# 8. بوتات تداول متخصصة (تغلف كمحركات/بوتات)
+- xauusd-trading-bot: https://github.com/3aLaee/xauusd-trading-bot
+- tradingbot: https://github.com/zero-was-here/tradingbot
+- xaubot-ai: https://github.com/GifariKemal/xaubot-ai
+- xau-ai-trading-bot: https://github.com/0xagarg/xau-ai-trading-bot
+- XAU-60: https://github.com/lordgaruda/XAU-60
+- Gold-trading-bot-Python: https://github.com/obwocha7/Gold-trading-bot-Python-
+- blackXAU_AUTOMATED-BOT-TRADE: https://github.com/phatnomenal/blackXAU_AUTOMATED-BOT-TRADE
+- FOREXBOT: https://github.com/jrd-k/FOREXBOT
+- forex-trading-bot: https://github.com/brunoecerentini/forex-trading-bot
+- Vibe-Trading: https://github.com/HKUDS/Vibe-Trading
+
+# 9. أدوات Pine Script وتحويل الأكواد
+- PineTS: https://github.com/LuxAlgo/PineTS (تشغيل Pine محلياً)
+- pine-transpiler: https://github.com/Opus-Aether-AI/pine-transpiler (تحويل Pine)
+- TradingViewMCPServer: https://github.com/lev-corrupted/TradingViewMCPServer (ربط LLM بالشارت)
+- Quant-Edge-Indicators: https://github.com/Ahmed-GoCode/Quant-Edge-Indicators (مؤشرات إضافية)
+- ORB-Multi-Model-Indicator: https://github.com/Mrshahidali420/ORB-Multi-Model-Indicator
+
+# 10. مصادر بيانات ورسوم بيانية
+- TradingView Lightweight Charts: https://tradingview.github.io/lightweight-charts/
+- TradingView Charting Library (Datafeed API): https://www.tradingview.com/charting-library-docs/latest/connecting_data/datafeed-api/
+- TradingView UDF: https://www.tradingview.com/charting-library-docs/latest/connecting_data/UDF/
+
+# 11. أدوات مساعدة
+- python-telegram-bot: https://github.com/python-telegram-bot/python-telegram-bot
+- OpenBB: https://github.com/OpenBB-finance/OpenBB
+- awesome-institutional-trading: https://github.com/LabinatorSolutions/awesome-institutional-trading
+```
+
+---
+
+🔷 6. تحسينات إضافية صارمة
+
+· تحويل كل منطق MT5/MQL5 إلى Python: لا تستدع أي DLL أو API خارجي لـ MT5. اقرأ الكود المصدري للمؤشرات المطلوبة (مثل mt5-fvg-ind و Volume-Profile و MarketProfile) وأعد كتابتها في Python.
+· ذاكرة تخزين مؤقت (Caching): خدمة المؤشرات يجب أن تخزن النتائج مؤقتاً لتجنب إعادة الحساب لنفس الرمز والفريم.
+· معالجة الأخطاء: أي خطأ في حساب مؤشر يجب ألا يوقف المنصة، بل يعرض رسالة "غير متاح" ويعطل المؤشر مؤقتاً.
+· التزامن: استخدام asyncio و WebSocket لبث البيانات الحية بدون تأخير.
+· الأمان: جميع الطلبات يجب أن تمر عبر مصادقة (JWT) إذا كانت المنصة متعددة المستخدمين.
+· التوثيق: أنشئ ملف README.md في جذر المشروع يشرح هيكل المنصة وكيفية تشغيلها.
+· الاختبار: اختبر كل محرك على بيانات تاريخية وتأكد من تطابق النتائج مع النتائج الأصلية للمستودع الأصلي.
+
+---
+
+🔷 7. خطة التنفيذ النهائية (خطوات مرتبة)
+
+1. تحديث خدمة المؤشرات (backend/services/indicator_service/indicators/):
+   · classic.py, smc.py, harmonics.py, volume_profile.py, market_profile.py, patterns.py, footprint.py
+   · كل ملف يطبق المنطق من المستودعات المذكورة.
+2. تحديث خدمة المحركات:
+   · إنشاء BaseEngine.
+   · إنشاء جميع المحركات المذكورة أعلاه مع خاصية get_drawing_data().
+   · دعم الرسم المباشر على الشارت.
+3. تعديل الواجهة الأمامية:
+   · إضافة Modal المؤشرات.
+   · تعديل Dashboard (ثلاثة أقسام).
+   · أيقونة 🔔 ولوحة التنبيهات.
+   · تبويبات فرعية للمحركات/البوتات.
+   · بطاقات المحركات مع ترجيح، تفاصيل، أهداف.
+   · تعديل تبويب التحليل (أقسام فرعية، باك تيست متعدد، فحص).
+   · تحسين المساعد الذكي.
+4. ربط الخدمات عبر REST و WebSocket و Redis.
+5. تحويل المؤشرات من MT5 إلى Python واختبارها.
+6. اختبار شامل وتوثيق.
+
+---
+
+🔷 8. ملاحظات ختامية للمطور
+
+· أنت مطور ذكي، استخدم المنطق البرمجي لإعادة تنفيذ أي خوارزمية غير متوفرة مباشرة بلغة Python.
+· يمكنك الاستعانة بمكتبات مثل pandas, numpy, ta لتسريع العمليات الحسابية.
+· عند تحويل Pine Script، استخدم pine-transpiler أولاً، وإن تعذر، اقرأ الكود وحوّله يدوياً.
+· الهدف هو الحصول على منصة تداول احترافية مكتفية ذاتياً، تقدم تحليلاً حقيقياً متقدماً، واجهة سهلة الاستخدام، وقدرة على إدارة استراتيجيات متعددة.
+
+نفذ هذه التعليمات بدقة، خطوة بخطوة، دون اختصار أو حذف.
