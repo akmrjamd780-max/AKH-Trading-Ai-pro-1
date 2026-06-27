@@ -442,6 +442,17 @@ export default function IntelligenceScreen() {
     setSelectedTf(tfClicked);
   };
 
+  const [analysisTab, setAnalysisTab] = useState<"main" | "backtest" | "screening" | "forecasts" | "sentiment" | "training">("main");
+
+  const analysisTabs: { id: typeof analysisTab; label: string; labelAr: string; icon: string }[] = [
+    { id: "main", label: "Analysis", labelAr: "التحليل", icon: "bar-chart-2" },
+    { id: "backtest", label: "Backtest", labelAr: "باك تيست", icon: "rewind" },
+    { id: "screening", label: "Screening", labelAr: "الفحص", icon: "filter" },
+    { id: "forecasts", label: "Forecasts", labelAr: "التوقعات", icon: "trending-up" },
+    { id: "sentiment", label: "Sentiment", labelAr: "المعنويات", icon: "thermometer" },
+    { id: "training", label: "Training", labelAr: "التدريب", icon: "cpu" },
+  ];
+
   return (
     <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: c.background }}>
       <TopBar title={language === "ar" ? "تحليلات" : "Analytics"} />
@@ -470,7 +481,49 @@ export default function IntelligenceScreen() {
         </View>
       </View>
 
-      <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false}>
+      {/* Analysis Sub-tabs */}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ borderBottomWidth: 1, borderBottomColor: c.border }} contentContainerStyle={{ paddingHorizontal: 12, paddingVertical: 6, gap: 5, flexDirection: isRTL ? "row-reverse" : "row" }}>
+        {analysisTabs.map((tab) => {
+          const active = analysisTab === tab.id;
+          return (
+            <Pressable key={tab.id} onPress={() => setAnalysisTab(tab.id)} style={{ flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8, backgroundColor: active ? c.primary : c.muted + "40", borderWidth: 1, borderColor: active ? c.primary + "60" : c.border, marginRight: 4 }}>
+              <Feather name={tab.icon as any} size={10} color={active ? c.primaryForeground : c.mutedForeground} />
+              <Text style={{ color: active ? c.primaryForeground : c.mutedForeground, fontSize: 10, fontFamily: "Inter_600SemiBold" }}>
+                {language === "ar" ? tab.labelAr : tab.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+
+      {/* Non-main sub-tabs */}
+      {analysisTab === "backtest" && (
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 14, paddingBottom: 120 }}>
+          <BacktestPanel symbol={symbol} tf={tf} c={c} language={language} isRTL={isRTL} />
+        </ScrollView>
+      )}
+      {analysisTab === "screening" && (
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 14, paddingBottom: 120 }}>
+          <ScreeningPanel symbol={symbol} tf={tf} c={c} language={language} isRTL={isRTL} />
+        </ScrollView>
+      )}
+      {analysisTab === "forecasts" && (
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 14, paddingBottom: 120 }}>
+          <ForecastsPanel symbol={symbol} tf={tf} c={c} language={language} isRTL={isRTL} livePrice={livePrice} />
+        </ScrollView>
+      )}
+      {analysisTab === "sentiment" && (
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 14, paddingBottom: 120 }}>
+          <SentimentPanel symbol={symbol} c={c} language={language} isRTL={isRTL} />
+        </ScrollView>
+      )}
+      {analysisTab === "training" && (
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 14, paddingBottom: 120 }}>
+          <TrainingPanel symbol={symbol} tf={tf} c={c} language={language} isRTL={isRTL} />
+        </ScrollView>
+      )}
+
+      {analysisTab === "main" && <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false}>
 
         {/* Section: Backend Analytics Panel */}
         {analyticsData && (
@@ -860,7 +913,7 @@ export default function IntelligenceScreen() {
             })}
           </View>
         </View>
-      </ScrollView>
+      </ScrollView>}
 
       {/* Section 9: Details Modal */}
       <Modal visible={modal.visible} transparent animationType="slide" onRequestClose={closeModal}>

@@ -8,6 +8,8 @@ import { Feather } from "@expo/vector-icons";
 
 import { CandleChart } from "@/components/CandleChart";
 import { IndicatorPanel, DEFAULT_LAYERS, type ChartLayers } from "@/components/IndicatorPanel";
+import { IndicatorManagerModal, ALL_INDICATORS, type ManagedIndicator } from "@/components/IndicatorManagerModal";
+import { SupplyDemandPanel } from "@/components/SupplyDemandPanel";
 import { SymbolPicker } from "@/components/SymbolPicker";
 import { SignalBadge } from "@/components/SignalBadge";
 import { Card } from "@/components/Card";
@@ -49,6 +51,8 @@ export default function ChartScreen() {
   const [indOpen, setIndOpen] = useState(false);
   const [continuous, setContinuous] = useState(true);
   const [chartExpanded, setChartExpanded] = useState(false);
+  const [indMgrOpen, setIndMgrOpen] = useState(false);
+  const [managedInds, setManagedInds] = useState<ManagedIndicator[]>(ALL_INDICATORS);
 
   const [payload, setPayload] = useState<CandlePayload | null>(null);
   const [deep, setDeep] = useState<DeepAnalysis | null>(null);
@@ -153,6 +157,9 @@ export default function ChartScreen() {
         <Pressable onPress={() => setIndOpen(true)} style={[styles.iconBtn, { borderColor: c.border, backgroundColor: c.card }]}>
           <Feather name="sliders" size={14} color={c.foreground} />
         </Pressable>
+        <Pressable onPress={() => setIndMgrOpen(true)} style={[styles.iconBtn, { borderColor: c.primary + "50", backgroundColor: c.primary + "12" }]}>
+          <Feather name="layers" size={14} color={c.primary} />
+        </Pressable>
         <Pressable
           onPress={runAnalysis}
           disabled={busy}
@@ -246,6 +253,16 @@ export default function ChartScreen() {
         <Text style={[styles.zoomHint, { color: c.mutedForeground }]}>
           {language === "ar" ? "ابسط إصبعين للتكبير · اسحب للتحريك" : "Pinch to zoom · drag to pan"}
         </Text>
+
+        {/* Supply & Demand / S&R Panel */}
+        {deep && (
+          <SupplyDemandPanel
+            orderBlocks={deep.orderBlocks}
+            supportResistance={deep.zones.support.concat(deep.zones.resistance)}
+            symbol={symbol}
+            currentPrice={livePrice ?? undefined}
+          />
+        )}
 
         {/* Backend Analytics Panel */}
         {analyticsData && (
@@ -416,6 +433,7 @@ export default function ChartScreen() {
 
       <SymbolPicker visible={pickerOpen} current={symbol} onSelect={setSymbol} onClose={() => setPickerOpen(false)} />
       <IndicatorPanel visible={indOpen} layers={layers} onChange={setLayers} onClose={() => setIndOpen(false)} />
+      <IndicatorManagerModal visible={indMgrOpen} indicators={managedInds} onUpdate={setManagedInds} onClose={() => setIndMgrOpen(false)} />
     </SafeAreaView>
   );
 }
