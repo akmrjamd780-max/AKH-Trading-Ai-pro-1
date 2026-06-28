@@ -2,6 +2,10 @@ import { createServer } from "http";
 import app from "./app";
 import { attachWebSocket, getClientCount } from "./ws/priceStream";
 import { logger } from "./lib/logger";
+import { startPythonBackend } from "./pyLauncher";
+
+// ── Start Python quant backend (port 8082) ──
+startPythonBackend();
 
 const rawPort = process.env["PORT"];
 

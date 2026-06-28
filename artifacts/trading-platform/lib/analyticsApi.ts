@@ -59,6 +59,70 @@ function buildUrl(path: string): string {
 let lastCache = new Map<string, { at: number; data: AnalysisPayload }>();
 const TTL = 30_000;
 
+// ── Python Quant Backend API ──
+const PY_API_BASE = (process.env.EXPO_PUBLIC_API_BASE as string | undefined) ?? "/api/py";
+
+function buildPyUrl(path: string): string {
+  if (path.startsWith("http")) return path;
+  const domain = process.env.EXPO_PUBLIC_DOMAIN as string | undefined;
+  if (domain && !PY_API_BASE.startsWith("http")) {
+    return `https://${domain}${PY_API_BASE}${path}`;
+  }
+  return `${PY_API_BASE}${path}`;
+}
+
+export async function fetchPySMC(symbol: string, tf: string) {
+  const url = buildPyUrl(`/engines/smc?symbol=${encodeURIComponent(symbol)}&tf=${encodeURIComponent(tf)}`);
+  const r = await fetch(url, { signal: AbortSignal.timeout(15_000) });
+  if (!r.ok) throw new Error(`py_smc:${r.status}`);
+  return r.json();
+}
+
+export async function fetchPyBacktest(symbol: string, tf: string, mode: string = "scalp", strategy: string = "smc") {
+  const url = buildPyUrl(`/backtest`);
+  const r = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ symbol, tf, mode, strategy }),
+    signal: AbortSignal.timeout(30_000),
+  });
+  if (!r.ok) throw new Error(`py_backtest:${r.status}`);
+  return r.json();
+}
+
+export async function fetchPyScreening(symbols: string[], tf: string, criteria: string[] = ["rsi", "macd", "trend"]) {
+  const url = buildPyUrl(`/screening`);
+  const r = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ symbols, tf, criteria }),
+    signal: AbortSignal.timeout(20_000),
+  });
+  if (!r.ok) throw new Error(`py_screening:${r.status}`);
+  return r.json();
+}
+
+export async function fetchPyForecast(symbol: string, tf: string) {
+  const url = buildPyUrl(`/engines/forecast?symbol=${encodeURIComponent(symbol)}&tf=${encodeURIComponent(tf)}`);
+  const r = await fetch(url, { signal: AbortSignal.timeout(15_000) });
+  if (!r.ok) throw new Error(`py_forecast:${r.status}`);
+  return r.json();
+}
+
+export async function fetchPySentiment(symbol: string, tf: string) {
+  const url = buildPyUrl(`/engines/sentiment?symbol=${encodeURIComponent(symbol)}&tf=${encodeURIComponent(tf)}`);
+  const r = await fetch(url, { signal: AbortSignal.timeout(15_000) });
+  if (!r.ok) throw new Error(`py_sentiment:${r.status}`);
+  return r.json();
+}
+
+export async function fetchPyTraining(symbol: string, tf: string) {
+  const url = buildPyUrl(`/engines/training?symbol=${encodeURIComponent(symbol)}&tf=${encodeURIComponent(tf)}`);
+  const r = await fetch(url, { signal: AbortSignal.timeout(20_000) });
+  if (!r.ok) throw new Error(`py_training:${r.status}`);
+  return r.json();
+}
+
 export async function fetchAnalysis(
   symbol: MarketSymbol,
   tf: Timeframe,
