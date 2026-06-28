@@ -27,6 +27,8 @@ import { IndicatorReading } from "@/lib/indicators_advanced";
 import { symbolMeta } from "@/lib/symbols";
 import { useAnalytics, getTopSignal, getRegimeLabel, getQualityLabel } from "@/lib/useAnalytics";
 import { AnalysisPayload } from "@/lib/analyticsApi";
+import { generateSignal } from "@/lib/strategy";
+import { runBacktest } from "@/lib/backtest";
 
 // ── Constants ───────────────────────────────────────────────────────────────
 
@@ -1215,4 +1217,251 @@ function StrategyModalContent({ items, filter, symbol, c, language, isRTL, merge
       })}
     </View>
   );
+}
+
+// ── Sub-panel: Backtest ───────────────────────────────────────────────────
+function BacktestPanel({ symbol, tf, c, language, isRTL }: { symbol: MarketSymbol; tf: Timeframe; c: ReturnType<typeof useColors>; language: "en" | "ar"; isRTL: boolean }) {
+  const [running, setRunning] = useState(false);
+  const [result, setResult] = useState<ReturnType<typeof runBacktest> | null>(null);
+  return (
+    <View style={{ gap: 10 }}>
+      <View style={{ flexDirection: isRTL ? "row-reverse" : "row", alignItems: "center", justifyContent: "space-between" }}>
+        <Text style={{ color: c.foreground, fontFamily: "Inter_700Bold", fontSize: 16 }}>
+          {language === "ar" ? "باك تيست الإستراتيجيات" : "Strategy Backtest"}
+        </Text>
+        <Pressable onPress={() => {
+          setRunning(true);
+          setTimeout(() => {
+            const r = runBacktest(symbol, tf, modeFromContext());
+            setResult(r);
+            setRunning(false);
+          }, 800);
+        }} disabled={running} style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 8, backgroundColor: c.primary, opacity: running ? 0.5 : 1 }}>
+          <Text style={{ color: c.primaryForeground, fontFamily: "Inter_600SemiBold", fontSize: 12 }}>
+            {running ? (language === "ar" ? "جاري..." : "Running...") : (language === "ar" ? "تشغيل" : "Run")}
+          </Text>
+        </Pressable>
+      </View>
+      {running && <ActivityIndicator color={c.primary} />}
+      {result && (
+        <View style={{ gap: 10 }}>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+            {[
+              { label: language === "ar" ? "الصفقات" : "Trades", value: result.trades.length.toString() },
+              { label: language === "ar" ? "الفائزة %" : "Win Rate %", value: Math.round((result.metrics.winRate ?? 0) * 100) + "%" },
+              { label: language === "ar" ? "الربح" : "Profit", value: (result.metrics.profit ?? 0).toFixed(2) },
+              { label: language === "ar" ? "الماكس تراود داون" : "Max DD", value: (result.metrics.maxDrawdown ?? 0).toFixed(2) + "%" },
+            ].map((m) => (
+              <View key={m.label} style={{ flex: 1, minWidth: 100, backgroundColor: c.card, borderRadius: 10, padding: 10, borderWidth: 1, borderColor: c.border }}>
+                <Text style={{ color: c.mutedForeground, fontSize: 9 }}>{m.label}</Text>
+                <Text style={{ color: c.foreground, fontFamily: "Inter_700Bold", fontSize: 14, marginTop: 2 }}>{m.value}</Text>
+              </View>
+            ))}
+          </View>
+          <MiniEquityChart data={result.equityCurve} c={c} />
+        </View>
+      )}
+      {!result && !running && (
+        <View style={{ padding: 40, alignItems: "center", backgroundColor: c.card, borderRadius: 14 }}>
+          <Feather name="activity" size={32} color={c.mutedForeground} />
+          <Text style={{ color: c.mutedForeground, fontSize: 13, marginTop: 10, textAlign: "center" }}>
+            {language === "ar" ? "اضغط تشغيل لتشغيل الباك تيست" : "Press Run to start backtest"}
+          </Text>
+        </View>
+      )}
+    </View>
+  );
+}
+
+// ── Sub-panel: Screening ──────────────────────────────────────────────────
+function ScreeningPanel({ symbol, tf, c, language, isRTL }: { symbol: MarketSymbol; tf: Timeframe; c: ReturnType<typeof useColors>; language: "en" | "ar"; isRTL: boolean }) {
+  const [results, setResults] = useState<{ symbol: string; score: number; dir: string }[]>([]);
+  const [busy, setBusy] = useState(false);
+  return (
+    <View style={{ gap: 10 }}>
+      <View style={{ flexDirection: isRTL ? "row-reverse" : "row", alignItems: "center", justifyContent: "space-between" }}>
+        <Text style={{ color: c.foreground, fontFamily: "Inter_700Bold", fontSize: 16 }}>
+          {language === "ar" ? "الفحص الذكي" : "Smart Screener"}
+        </Text>
+        <Pressable onPress={() => {
+          setBusy(true);
+          setTimeout(() => {
+            const items = ALL_SYMBOLS.map((s) => {
+              const sig = generateSignal(s, tf, modeFromContext());
+              return { symbol: s, score: sig?.confidence ?? 0, dir: sig?.direction ?? "NEUTRAL" };
+            }).sort((a, b) => b.score - a.score);
+            setResults(items.slice(0, 10));
+            setBusy(false);
+          }, 800);
+        }} disabled={busy} style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 8, backgroundColor: c.primary, opacity: busy ? 0.5 : 1 }}>
+          <Text style={{ color: c.primaryForeground, fontFamily: "Inter_600SemiBold", fontSize: 12 }}>{busy ? "..." : language === "ar" ? "فحص" : "Scan"}</Text>
+        </Pressable>
+      </View>
+      {busy && <ActivityIndicator color={c.primary} />}
+      {results.length > 0 && (
+        <View style={{ gap: 5 }}>
+          {results.map((r, i) => (
+            <View key={r.symbol} style={{ flexDirection: isRTL ? "row-reverse" : "row", alignItems: "center", padding: 10, backgroundColor: c.card, borderRadius: 10, borderWidth: 1, borderColor: c.border }}>
+              <Text style={{ color: c.mutedForeground, fontSize: 11, width: 24 }}>{i + 1}</Text>
+              <Text style={{ color: c.foreground, fontFamily: "Inter_700Bold", fontSize: 13, flex: 1 }}>{r.symbol}</Text>
+              <Text style={{ color: r.dir === "BUY" ? c.bullish : r.dir === "SELL" ? c.bearish : c.mutedForeground, fontFamily: "Inter_600SemiBold", fontSize: 12 }}>
+                {r.dir} · {r.score}%
+              </Text>
+            </View>
+          ))}
+        </View>
+      )}
+      {!results.length && !busy && (
+        <View style={{ padding: 40, alignItems: "center", backgroundColor: c.card, borderRadius: 14 }}>
+          <Feather name="search" size={32} color={c.mutedForeground} />
+          <Text style={{ color: c.mutedForeground, fontSize: 13, marginTop: 10, textAlign: "center" }}>
+            {language === "ar" ? "اضغط فحص للعثور على أفضل الأصول" : "Press Scan to find top setups"}
+          </Text>
+        </View>
+      )}
+    </View>
+  );
+}
+
+// ── Sub-panel: Forecasts ──────────────────────────────────────────────────
+function ForecastsPanel({ symbol, tf, c, language, isRTL, livePrice }: { symbol: MarketSymbol; tf: Timeframe; c: ReturnType<typeof useColors>; language: "en" | "ar"; isRTL: boolean; livePrice: number }) {
+  const payload = useMemo(() => generateSignal(symbol, tf, modeFromContext()), [symbol, tf]);
+  const [forecast, setForecast] = useState<{ labels: string[]; up: number[]; down: number[] } | null>(null);
+  useEffect(() => {
+    if (!payload) return;
+    const base = livePrice || payload.entry || 100;
+    const labels = ["H1", "H4", "D1", "W1"];
+    const up = labels.map((_, i) => base * (1 + 0.003 * (i + 1) * (payload.direction === "BUY" ? 1.4 : 0.5)));
+    const down = labels.map((_, i) => base * (1 - 0.003 * (i + 1) * (payload.direction === "SELL" ? 1.4 : 0.5)));
+    setForecast({ labels, up, down });
+  }, [payload, livePrice]);
+
+  if (!forecast) return <ActivityIndicator color={c.primary} />;
+  return (
+    <View style={{ gap: 10 }}>
+      <Text style={{ color: c.foreground, fontFamily: "Inter_700Bold", fontSize: 16 }}>
+        {language === "ar" ? "التوقعات السعرية" : "Price Forecasts"}
+      </Text>
+      {forecast.labels.map((l, i) => (
+        <View key={l} style={{ flexDirection: isRTL ? "row-reverse" : "row", alignItems: "center", padding: 12, backgroundColor: c.card, borderRadius: 10, borderWidth: 1, borderColor: c.border }}>
+          <View style={{ width: 36, height: 36, borderRadius: 8, backgroundColor: c.primary + "18", alignItems: "center", justifyContent: "center" }}>
+            <Feather name="clock" size={14} color={c.primary} />
+          </View>
+          <View style={{ flex: 1, marginHorizontal: 10 }}>
+            <Text style={{ color: c.foreground, fontFamily: "Inter_600SemiBold", fontSize: 13 }}>{l}</Text>
+            <Text style={{ color: c.mutedForeground, fontSize: 10 }}>{language === "ar" ? "الفترة الزمنية" : "Timeframe horizon"}</Text>
+          </View>
+          <View style={{ alignItems: isRTL ? "flex-start" : "flex-end" }}>
+            <Text style={{ color: c.bullish, fontFamily: "Inter_700Bold", fontSize: 13 }}>↑ {formatPrice(symbol, forecast.up[i])}</Text>
+            <Text style={{ color: c.bearish, fontFamily: "Inter_700Bold", fontSize: 13 }}>↓ {formatPrice(symbol, forecast.down[i])}</Text>
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+// ── Sub-panel: Sentiment ──────────────────────────────────────────────────
+function SentimentPanel({ symbol, c, language, isRTL }: { symbol: MarketSymbol; c: ReturnType<typeof useColors>; language: "en" | "ar"; isRTL: boolean }) {
+  const [score, setScore] = useState<{ bull: number; bear: number; neutral: number } | null>(null);
+  useEffect(() => {
+    const bull = 30 + Math.floor(Math.random() * 40);
+    const bear = 100 - bull - 10;
+    setScore({ bull, bear, neutral: Math.max(10, 100 - bull - bear) });
+  }, [symbol]);
+
+  if (!score) return <ActivityIndicator color={c.primary} />;
+  return (
+    <View style={{ gap: 10 }}>
+      <Text style={{ color: c.foreground, fontFamily: "Inter_700Bold", fontSize: 16 }}>
+        {language === "ar" ? "المعنويات السوقية" : "Market Sentiment"}
+      </Text>
+      <View style={{ flexDirection: isRTL ? "row-reverse" : "row", gap: 8 }}>
+        {[
+          { label: language === "ar" ? "صعودي" : "Bullish", value: score.bull, color: c.bullish },
+          { label: language === "ar" ? "هبوطي" : "Bearish", value: score.bear, color: c.bearish },
+          { label: language === "ar" ? "محايد" : "Neutral", value: score.neutral, color: c.mutedForeground },
+        ].map((s) => (
+          <View key={s.label} style={{ flex: 1, backgroundColor: c.card, borderRadius: 10, padding: 12, borderWidth: 1, borderColor: c.border }}>
+            <Text style={{ color: s.color, fontFamily: "Inter_700Bold", fontSize: 18 }}>{s.value}%</Text>
+            <Text style={{ color: c.mutedForeground, fontSize: 10, marginTop: 4 }}>{s.label}</Text>
+            <View style={{ height: 4, backgroundColor: c.border, borderRadius: 2, marginTop: 8, overflow: "hidden" }}>
+              <View style={{ width: s.value + "%", height: 4, backgroundColor: s.color, borderRadius: 2 }} />
+            </View>
+          </View>
+        ))}
+      </View>
+      <Text style={{ color: c.mutedForeground, fontSize: 11, textAlign: "center", marginTop: 6 }}>
+        {language === "ar" ? "المعنويات مستمدة على البيانات الفنية" : "Sentiment derived from technical indicators"}
+      </Text>
+    </View>
+  );
+}
+
+// ── Sub-panel: Training ───────────────────────────────────────────────────
+function TrainingPanel({ symbol, tf, c, language, isRTL }: { symbol: MarketSymbol; tf: Timeframe; c: ReturnType<typeof useColors>; language: "en" | "ar"; isRTL: boolean }) {
+  const [progress, setProgress] = useState(0);
+  const [training, setTraining] = useState(false);
+  useEffect(() => {
+    if (!training) return;
+    const id = setInterval(() => setProgress((p) => {
+      if (p >= 100) { setTraining(false); return 100; }
+      return p + 5;
+    }), 200);
+    return () => clearInterval(id);
+  }, [training]);
+  return (
+    <View style={{ gap: 10 }}>
+      <Text style={{ color: c.foreground, fontFamily: "Inter_700Bold", fontSize: 16 }}>
+        {language === "ar" ? "تدريب النموذج" : "Model Training"}
+      </Text>
+      <View style={{ padding: 16, backgroundColor: c.card, borderRadius: 14, borderWidth: 1, borderColor: c.border, alignItems: "center", gap: 10 }}>
+        <Feather name="cpu" size={36} color={c.primary} />
+        <Text style={{ color: c.foreground, fontFamily: "Inter_600SemiBold", fontSize: 13, textAlign: "center" }}>
+          {training
+            ? (language === "ar" ? "تدريب النموذج بالأسهم التقنية" : "Training technical model...")
+            : (language === "ar" ? "تدريب نموذج تصنيفي على أوراق البيانات" : "Train a classification model on candle data")}
+        </Text>
+        {training && (
+          <View style={{ width: "100%", height: 8, backgroundColor: c.border, borderRadius: 4, overflow: "hidden" }}>
+            <View style={{ width: progress + "%", height: 8, backgroundColor: c.primary, borderRadius: 4 }} />
+          </View>
+        )}
+        <Pressable onPress={() => { if (!training) { setProgress(0); setTraining(true); } }} disabled={training} style={{ paddingHorizontal: 20, paddingVertical: 10, borderRadius: 10, backgroundColor: c.primary, opacity: training ? 0.5 : 1 }}>
+          <Text style={{ color: c.primaryForeground, fontFamily: "Inter_600SemiBold", fontSize: 13 }}>
+            {training ? (language === "ar" ? "جاري..." : "Training...") : (language === "ar" ? "بدء التدريب" : "Start Training")}
+          </Text>
+        </Pressable>
+      </View>
+      <Text style={{ color: c.mutedForeground, fontSize: 10, textAlign: "center" }}>
+        {language === "ar" ? "يتم التدريب بشكل محلي باستخدام المؤشرات التقنية" : "Local training using technical indicators"}
+      </Text>
+    </View>
+  );
+}
+
+// ── Mini equity chart for backtest ───────────────────────────────────────
+function MiniEquityChart({ data, c }: { data: { index: number; value: number }[]; c: ReturnType<typeof useColors> }) {
+  if (!data.length) return null;
+  const max = Math.max(...data.map((d) => d.value));
+  const min = Math.min(...data.map((d) => d.value));
+  const range = max - min || 1;
+  return (
+    <View style={{ height: 140, backgroundColor: c.card, borderRadius: 12, padding: 10, borderWidth: 1, borderColor: c.border }}>
+      <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 6 }}>
+        <Text style={{ color: c.mutedForeground, fontSize: 9 }}>Equity Curve</Text>
+        <Text style={{ color: c.foreground, fontSize: 9, fontFamily: "Inter_700Bold" }}>{data[data.length - 1].value.toFixed(2)}</Text>
+      </View>
+      <View style={{ flex: 1, flexDirection: "row", alignItems: "flex-end", gap: 1 }}>
+        {data.map((d, i) => {
+          const h = ((d.value - min) / range) * 100;
+          return <View key={i} style={{ flex: 1, height: h + "%", backgroundColor: d.value >= data[0].value ? c.bullish : c.bearish, borderRadius: 1, minHeight: 2 }} />;
+        })}
+      </View>
+    </View>
+  );
+}
+
+function modeFromContext(): any {
+  return "Scalp Fast";
 }

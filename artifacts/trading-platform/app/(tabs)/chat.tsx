@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useRef, useState, useEffect } from "react";
-import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Clipboard, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 
@@ -8,6 +8,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { useTradingMode } from "@/contexts/TradingModeContext";
 import { useSelectedSymbol } from "@/contexts/SelectedSymbolContext";
 import { useLivePrice } from "@/contexts/LivePriceContext";
+import { useEngines } from "@/contexts/EnginesContext";
 import { analyzeDeep, buildSignalFromDeep } from "@/lib/analysisEngine";
 import { fetchCandles } from "@/lib/dataProviders";
 import { chat, ChatMsg } from "@/lib/chatClient";
@@ -22,7 +23,7 @@ export default function ChatScreen() {
   const c = useColors();
   const { t, isRTL, language } = useLanguage();
   const { mode } = useTradingMode();
-  const { selectedSymbol } = useSelectedSymbol();
+  const { selectedSymbol, setSelectedSymbol } = useSelectedSymbol();
   const liveQ = useLivePrice(selectedSymbol);
   const livePrice = liveQ?.price ?? symbolMeta(selectedSymbol).basePrice;
   const livePct = liveQ?.changePct ?? 0;
@@ -138,13 +139,25 @@ export default function ChatScreen() {
               </Text>
             </View>
           }
-          renderItem={({ item }) => (
+          renderItem={({ item, index }) => (
             <View style={[styles.bubbleWrap, { alignSelf: item.role === "user" ? (isRTL ? "flex-start" : "flex-end") : (isRTL ? "flex-end" : "flex-start") }]}>
               <View style={[styles.bubble, { backgroundColor: item.role === "user" ? c.primary : c.card, borderColor: item.role === "user" ? c.primary : c.border }]}>
                 <Text style={{ color: item.role === "user" ? c.primaryForeground : c.foreground, fontSize: 14, lineHeight: 20, textAlign: isRTL ? "right" : "left" }}>
                   {item.content}
                 </Text>
               </View>
+              {item.role === "assistant" && (
+                <View style={{ flexDirection: isRTL ? "row-reverse" : "row", gap: 6, marginTop: 4, marginHorizontal: 4 }}>
+                  <Pressable onPress={() => { if (contextSnapshot?.signal) { setSelectedSymbol(contextSnapshot.symbol); } }} style={{ flexDirection: "row", alignItems: "center", gap: 3, paddingHorizontal: 7, paddingVertical: 3, borderRadius: 5, backgroundColor: c.primary + "15", borderWidth: 1, borderColor: c.primary + "30" }}>
+                    <Feather name="map-pin" size={9} color={c.primary} />
+                    <Text style={{ color: c.primary, fontSize: 9, fontFamily: "Inter_600SemiBold" }}>{language === "ar" ? "عرض على الرسم" : "Chart"}</Text>
+                  </Pressable>
+                  <Pressable onPress={() => { Clipboard.setString(item.content); }} style={{ flexDirection: "row", alignItems: "center", gap: 3, paddingHorizontal: 7, paddingVertical: 3, borderRadius: 5, backgroundColor: c.muted + "30", borderWidth: 1, borderColor: c.border }}>
+                    <Feather name="copy" size={9} color={c.mutedForeground} />
+                    <Text style={{ color: c.mutedForeground, fontSize: 9, fontFamily: "Inter_600SemiBold" }}>{language === "ar" ? "نسخ" : "Copy"}</Text>
+                  </Pressable>
+                </View>
+              )}
             </View>
           )}
         />
